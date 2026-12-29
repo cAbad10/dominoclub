@@ -20,7 +20,7 @@ const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30_000;    // in a ga
 const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS) || 120_000; // in a lobby: then their seat is freed
 const EMPTY_ROOM_MS = Number(process.env.EMPTY_ROOM_MS) || 600_000;   // nobody connected: then the room closes
 const AUTO_MOVE_MS = 1500; // pause before each automatic move, so it can be seen
-const OPENING_MOVE_MS = 5000; // the first one waits for the shuffle to finish (client/src/game/shuffle.js)
+const OPENING_MOVE_MS = 6000; // the first one waits for the shuffle to finish (client/src/game/shuffle.js)
 
 const app = express();
 const server = http.createServer(app);

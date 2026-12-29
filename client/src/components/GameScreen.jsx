@@ -241,7 +241,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
               <Seat
                 key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
                 isTurn={!dealing && !game.roundOver && p.id===game.currentPlayerId}
-                showTeam={isTeams} tiles={dealing?0:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
+                tiles={dealing?null:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
                 onEmote={p.id===myId?onEmote:null}
               />
             ))}
