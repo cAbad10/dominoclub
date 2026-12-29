@@ -213,6 +213,7 @@ export default function App() {
       game: {
         hands, chain: [],
         currentPlayerId: firstId,
+        starterId: firstId,
         scores: newScores(players),
         consecutivePasses: 0,
         handCounts,
@@ -393,13 +394,13 @@ export default function App() {
   function endRound(currentRoom, winnerId, cap) {
     clearTimeout(botTimer.current)
     const { game, players, target } = currentRoom
-    const { winTeam, points } = scoreRound({
-      winnerId, players, hands: game.hands, mode: currentRoom.mode, capicu: cap,
+    const { winTeam, points, nextStarterId } = scoreRound({
+      winnerId, players, hands: game.hands, capicu: cap, starterId: game.starterId,
     })
     const scores = { ...game.scores }
     if (winTeam) scores[`t${winTeam}`] += points
 
-    syncRoom({ ...currentRoom, game: { ...game, scores } })
+    syncRoom({ ...currentRoom, game: { ...game, scores, nextStarterId } })
 
     // Record this round in history
     const roundNum = currentRoom.game.roundNum || 1
@@ -415,7 +416,7 @@ export default function App() {
     if (winTeam && scores[`t${winTeam}`] >= target) {
       setGameResult({ scores, winTeam })
     } else {
-      setRoundResult({ scores, result: { winTeam, points }, capicu: cap, blocked: !winnerId })
+      setRoundResult({ scores, result: { winTeam, points, nextStarterId }, capicu: cap, blocked: !winnerId })
     }
   }
 
@@ -429,7 +430,8 @@ export default function App() {
     if (!prev) return
 
     const hands = dealHands(DEMO_PLAYERS, 10)
-    const firstId = findFirst(hands, DEMO_PLAYERS)
+    // The winner of the last round starts this one
+    const firstId = prev.game.nextStarterId || findFirst(hands, DEMO_PLAYERS)
     const handCounts = {}
     DEMO_PLAYERS.forEach(p => { handCounts[p.id] = hands[p.id].length })
 
@@ -438,6 +440,7 @@ export default function App() {
       game: {
         hands, chain: [],
         currentPlayerId: firstId,
+        starterId: firstId,
         scores: prev.game.scores,
         consecutivePasses: 0,
         handCounts,

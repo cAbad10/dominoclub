@@ -135,6 +135,7 @@ function startGame(code, socketId) {
     boneyard,
     chain: [],
     currentPlayerId: firstPlayerId,
+    starterId: firstPlayerId,
     scores: Object.fromEntries(room.players.map(p => [`t${p.team}`, 0])),
     consecutivePasses: 0,
     roundNum: 1,
@@ -180,7 +181,9 @@ function playTile({ code, socketId, tile, side }) {
   // Check win
   if (hand.length === 0) {
     game.roundOver = true;
-    const result = calcRoundScore(socketId, room.players, game.hands, cap, room.mode);
+    const result = calcRoundScore({
+      winnerId: socketId, players: room.players, hands: game.hands, capicu: cap, starterId: game.starterId,
+    });
     return { room, roundOver: true, result, capicu: cap };
   }
 
@@ -206,7 +209,9 @@ function passTurn({ code, socketId }) {
 
   if (game.consecutivePasses >= room.players.length) {
     game.roundOver = true;
-    const result = calcRoundScore(null, room.players, game.hands, false, room.mode);
+    const result = calcRoundScore({
+      winnerId: null, players: room.players, hands: game.hands, starterId: game.starterId,
+    });
     return { room, roundOver: true, result, blocked: true };
   }
 
@@ -218,6 +223,7 @@ function applyRoundScore(code, result) {
   const room = rooms.get(code);
   if (!room || !room.game) return { error: 'No game' };
 
+  room.game.nextStarterId = result.nextStarterId;
   if (result.winTeam) room.game.scores[`t${result.winTeam}`] += result.points;
 
   const gameWon = Object.values(room.game.scores).some(score => score >= room.target);
@@ -229,7 +235,8 @@ function startNextRound(code) {
   if (!room || !room.game) return { error: 'No game' };
 
   const { hands, boneyard } = deal(room.players, 10);
-  const firstPlayerId = findFirstPlayer(hands);
+  // The winner of the last round starts this one
+  const firstPlayerId = room.game.nextStarterId || findFirstPlayer(hands);
   const prevScores = { ...room.game.scores };
 
   room.game = {
@@ -237,6 +244,7 @@ function startNextRound(code) {
     boneyard,
     chain: [],
     currentPlayerId: firstPlayerId,
+    starterId: firstPlayerId,
     scores: prevScores,
     consecutivePasses: 0,
     roundNum: (room.game.roundNum || 1) + 1,

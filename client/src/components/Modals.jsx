@@ -106,6 +106,7 @@ function PlayerHand({ player, showTeam, hand, isWinner, showAlways = false }) {
 // ── ROUND MODAL ───────────────────────────────────────────────────────────────
 export function RoundModal({ mode, scores, result, capicu, blocked, isHost, onNextRound, players, hands, scoreHistory, target }) {
   const sides = getSides({ mode, players })
+  const nextStarter = players?.find(p => p.id === result?.nextStarterId)
   const winTeamName = sides.find(s => s.id === result?.winTeam)?.name
 
   return (
@@ -116,8 +117,9 @@ export function RoundModal({ mode, scores, result, capicu, blocked, isHost, onNe
         </div>
         <div className="ms">
           {winTeamName
-            ? `${winTeamName} scores ${result.points} pts${capicu ? ' (Capicú +10)' : ''}`
+            ? `${winTeamName} ${winTeamName === 'You' ? 'score' : 'scores'} ${result.points} pts${capicu ? ' (Capicú +10)' : ''}`
             : 'Tied — no points this round'}
+          {nextStarter && <div style={{ marginTop: '.25rem' }}>{nextStarter.name === 'You' ? 'You start' : `${nextStarter.name} starts`} the next round</div>}
         </div>
 
         {/* Score progress */}
@@ -157,11 +159,12 @@ export function RoundModal({ mode, scores, result, capicu, blocked, isHost, onNe
 // ── WIN MODAL ─────────────────────────────────────────────────────────────────
 export function WinModal({ mode, scores, winTeam, onPlayAgain, onHome, players, hands, scoreHistory, target }) {
   const sides = getSides({ mode, players })
+  const winnerName = sides.find(s => s.id === winTeam)?.name
   return (
     <div className="mw open">
       <div className="modal" style={{ maxWidth: 480, maxHeight: '88vh', overflowY: 'auto' }}>
         <div style={{ fontSize: '2rem', marginBottom: '.2rem' }}>🏆</div>
-        <div className="mt">{sides.find(s => s.id === winTeam)?.name} Wins!</div>
+        <div className="mt">{winnerName} {winnerName === 'You' ? 'Win' : 'Wins'}!</div>
         <div className="ms">Game complete · first to {target} pts</div>
 
         {/* Final score bars */}
