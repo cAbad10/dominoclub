@@ -134,8 +134,9 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   const isFirst = chain.length === 0
 
   const myIdx = players.findIndex(p=>p.id===myId)
-  const getP = off => players.length>0 ? players[(myIdx+off)%players.length]||null : null
-  const leftP=getP(1), topP=getP(2), rightP=getP(3)
+  // Seats by turn order: 2 players sit across, 3 sit left and right
+  const seats = {2:[null,1,null], 3:[1,null,2]}[players.length] || [1,2,3]
+  const [leftP, topP, rightP] = seats.map(off => off ? players[(myIdx+off)%players.length]||null : null)
 
   // Light up the ends the held tile fits, or any playable end if none is held
   const heldTile = ghostTile || (selectedIdx!==null ? myHandSafe[selectedIdx] : null)

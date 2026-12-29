@@ -5,6 +5,8 @@ import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
 import { RoundModal, WinModal } from './components/Modals'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from './game/engine'
+import { BOT_LEVELS, pickBotMove } from './game/bots'
+import { readInviteCode, clearInviteCode } from './game/invite'
 
 // ── DOMINO HELPERS ────────────────────────────────────────────────────────────
 const FULL_SET = []
@@ -59,22 +61,6 @@ function pipSum(hand) {
   return (hand || []).reduce((s, t) => s + t[0] + t[1], 0)
 }
 
-function botPick(hand, chain) {
-  const plays = (hand || []).filter(t => canPlayTile(t, chain))
-  if (!plays.length) return null
-  plays.sort((a, b) => {
-    if (a[0] === a[1] && b[0] !== b[1]) return -1
-    if (a[0] !== a[1] && b[0] === b[1]) return 1
-    return (b[0] + b[1]) - (a[0] + a[1])
-  })
-  const tile = plays[0]
-  if (!chain.length) return { tile, side: 'left' }
-  const { L, R } = getChainEnds(chain)
-  const fL = tile[0] === L || tile[1] === L
-  const fR = tile[0] === R || tile[1] === R
-  return { tile, side: fL && !fR ? 'left' : !fL && fR ? 'right' : Math.random() < 0.5 ? 'left' : 'right' }
-}
-
 function cloneGame(game) {
   return {
     ...game,
@@ -115,7 +101,7 @@ export default function App() {
   const { emit, on, connected } = useSocket()
   const { toast, show: showToast } = useToast()
 
-  const [screen, setScreen] = useState('home')
+  const [screen, setScreen] = useState(() => readInviteCode() ? 'join' : 'home')
   const [room, setRoom] = useState(null)
   const [myId, setMyId] = useState(null)
   const [myHand, setMyHand] = useState([])
@@ -123,8 +109,8 @@ export default function App() {
   const [gameResult, setGameResult] = useState(null)
   const [isDemo, setIsDemo] = useState(false)
   const [createForm, setCreateForm] = useState({ name: '', mode: 'teams', target: 100 })
-  const [joinForm, setJoinForm] = useState({ name: '', code: '' })
-  const [demoForm, setDemoForm] = useState({ mode: 'teams', target: 100 })
+  const [joinForm, setJoinForm] = useState(() => ({ name: '', code: readInviteCode() }))
+  const [demoForm, setDemoForm] = useState({ mode: 'teams', target: 100, level: 'medium' })
   const [scoreHistory, setScoreHistory] = useState([])
 
   // refs so bot callbacks always see latest state without stale closures
@@ -201,8 +187,9 @@ export default function App() {
   async function handleJoin({ name, code }) {
     const res = await emit('room:join', { name, code })
     if (!res.ok) return showToast(res.error)
-    const me = res.room.players.find(p => p.name === name)
-    setMyId(me?.id); syncRoom(res.room); setScreen('lobby')
+    // The newest player is always last; names can repeat, so don't match on them
+    clearInviteCode()
+    setMyId(res.room.players[res.room.players.length - 1].id); syncRoom(res.room); setScreen('lobby')
   }
 
   async function handleStartGame() {
@@ -222,7 +209,7 @@ export default function App() {
     DEMO_PLAYERS.forEach(p => { handCounts[p.id] = hands[p.id].length })
 
     const initialRoom = {
-      code: 'DEMO', mode: cfg.mode, target: cfg.target,
+      code: 'DEMO', mode: cfg.mode, target: cfg.target, level: cfg.level,
       hostId: 'you', phase: 'playing',
       players: DEMO_PLAYERS, chat: [],
       game: {
@@ -280,6 +267,9 @@ export default function App() {
     const game = cloneGame(currentRoom.game)
     game.consecutivePasses = (game.consecutivePasses || 0) + 1
     game.lastMove = { type: 'pass', playerId: pid }
+    // A pass tells the table this player has neither open number
+    const { L, R } = getChainEnds(game.chain)
+    game.voids = { ...game.voids, [pid]: [...new Set([...(game.voids?.[pid] || []), L, R])] }
     game.roundOver = game.consecutivePasses >= currentRoom.players.length
     return { ...currentRoom, game }
   }
@@ -359,7 +349,14 @@ export default function App() {
 
     const curId = current.game.currentPlayerId
     const hand = current.game.hands[curId] || []
-    const move = botPick(hand, current.game.chain)
+    const move = pickBotMove(current.level, {
+      hand,
+      chain: current.game.chain,
+      playerId: curId,
+      players: current.players,
+      mode: current.mode,
+      voids: current.game.voids,
+    })
 
     let next
 
@@ -499,6 +496,15 @@ export default function App() {
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
           <div className="fp">
             <div className="ftt">Play vs Bots</div>
+            <div className="fg">
+              <label className="fl">Difficulty</label>
+              <div className="pills" style={{ marginBottom: '.35rem' }}>
+                {BOT_LEVELS.map(l => (
+                  <button key={l.id} className={'pill ' + (demoForm.level === l.id ? 'on' : '')} onClick={() => setDemoForm(f => ({ ...f, level: l.id }))}>{l.label}</button>
+                ))}
+              </div>
+              <div style={{ fontSize: '.7rem', color: 'var(--tx2)' }}>{BOT_LEVELS.find(l => l.id === demoForm.level).hint}</div>
+            </div>
             <div style={{ display: 'flex', gap: '.5rem', marginBottom: '1rem', background: 'var(--surf2)', borderRadius: 10, padding: 4 }}>
               <div style={{ flex: 1, textAlign: 'center', padding: '.6rem', background: 'var(--surf3)', borderRadius: 8, fontSize: '.8rem' }}>
                 <div style={{ fontSize: '.65rem', color: 'var(--tx3)', fontFamily: 'var(--mono)', marginBottom: 2 }}>You + Ana</div>
@@ -590,7 +596,8 @@ export default function App() {
           onSetTeam={t => emit('lobby:setTeam', { team: t })}
           onStartGame={handleStartGame}
           onChat={m => emit('lobby:chat', { message: m })}
-          onLeave={reset}
+          onLeave={() => { emit('room:leave', {}); reset() }}
+          onToast={showToast}
         />
       )}
 

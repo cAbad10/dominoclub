@@ -103,6 +103,14 @@ function startGame(code, socketId) {
   if (room.hostId !== socketId) return { error: 'Only host can start' };
   if (room.players.length < 2) return { error: 'Need at least 2 players' };
 
+  if (room.mode === 'teams' && room.players.length === 4) {
+    const t1 = room.players.filter(p => p.team === 1);
+    const t2 = room.players.filter(p => p.team === 2);
+    if (t1.length !== 2) return { error: 'Teams must be 2 vs 2' };
+    // Partners sit across from each other, so turns alternate between teams
+    room.players = [t1[0], t2[0], t1[1], t2[1]];
+  }
+
   const { hands, boneyard } = deal(room.players, 10);
   const firstPlayerId = findFirstPlayer(hands);
 
@@ -233,13 +241,15 @@ function advanceTurn(room) {
 function playerDisconnect(socketId) {
   // Find any room with this player and mark them disconnected
   for (const [code, room] of rooms.entries()) {
-    const player = room.players.find(p => p.id === socketId);
+    const player = room.players.find(p => p.id === socketId && p.connected);
     if (player) {
       player.connected = false;
-      // Clean up empty lobby rooms
-      if (room.phase === 'lobby' && room.players.every(p => !p.connected)) {
-        rooms.delete(code);
+      if (room.phase === 'lobby') {
+        // Free the seat, and hand the room over if the host left
+        room.players = room.players.filter(p => p.id !== socketId);
+        if (room.hostId === socketId && room.players.length) room.hostId = room.players[0].id;
       }
+      if (room.players.every(p => !p.connected)) rooms.delete(code);
       return { code, room, playerName: player.name };
     }
   }

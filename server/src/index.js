@@ -210,6 +210,7 @@ function handleLeave(socket) {
       room: sanitizeForPlayer(result.room, null),
     });
     socket.leave(result.code);
+    socket.data.roomCode = null;
   }
 }
 

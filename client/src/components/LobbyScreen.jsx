@@ -1,11 +1,18 @@
 import React, { useState } from 'react'
+import { shareInvite } from '../game/invite'
 
-export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGame, onChat, onLeave }) {
+export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGame, onChat, onLeave, onToast }) {
   const [chatInput, setChatInput] = useState('')
   const me = room.players.find(p => p.id === myId)
   const isHost = room.hostId === myId
   const allFilled = room.players.length >= 2
   const allReady = allFilled && room.players.every(p => p.ready)
+
+  async function handleInvite() {
+    const result = await shareInvite(room.code)
+    if (result === 'copied') onToast('Invite link copied')
+    if (result === 'failed') onToast(`Couldn't copy. Share the code ${room.code} instead`)
+  }
 
   function handleChat(e) {
     e.preventDefault()
@@ -28,8 +35,9 @@ export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGam
               <div className="pt">Room Code</div>
               <div className="rcode">{room.code}</div>
               <div style={{ fontSize: '.7rem', color: 'var(--tx2)', marginBottom: '.75rem' }}>
-                Share this code with friends
+                Share this code with friends, or send them a link
               </div>
+              <button className="btn bp" style={{ marginTop: 0 }} onClick={handleInvite}>Invite friends</button>
               <div className="pg">
                 {room.players.map(p => (
                   <div key={p.id} className={`ps ${p.team === 1 ? 'f1' : 'f2'}`}>
