@@ -101,8 +101,14 @@ function addChat({ code, playerId, message }) {
   if (!room) return { error: 'Room not found' };
   const player = room.players.find(p => p.id === playerId);
   if (!player) return { error: 'Not in room' };
-  const msg = { from: player.name, text: message, ts: Date.now() };
+  const text = typeof message === 'string' ? message.trim().slice(0, 200) : '';
+  if (!text) return { error: 'Message is empty' };
+  // Later than the last message, so clients can tell which ones are new
+  const ts = Math.max(Date.now(), (room.lastChatAt || 0) + 1);
+  room.lastChatAt = ts;
+  const msg = { playerId, from: player.name, text, ts };
   room.chat.push(msg);
+  if (room.chat.length > 100) room.chat.shift();
   return { room, msg };
 }
 
@@ -133,6 +139,7 @@ function startGame(code, playerId) {
     hands,
     boneyard,
     chain: [],
+    log: [], // every play and pass this round, in order
     currentPlayerId: firstPlayerId,
     starterId: firstPlayerId,
     turnAt: Date.now(),
@@ -176,7 +183,8 @@ function playTile({ code, playerId, tile, side }) {
 
   hand.splice(tileIdx, 1);
   game.consecutivePasses = 0;
-  game.lastMove = { type: 'play', playerId: playerId, tile, side };
+  game.lastMove = { type: 'play', playerId, tile: entry.tile, side };
+  game.log.push(game.lastMove);
 
   // Check win
   if (hand.length === 0) {
@@ -205,7 +213,8 @@ function passTurn({ code, playerId }) {
   if (hasPlay) return { error: 'You have playable tiles — cannot pass' };
 
   game.consecutivePasses++;
-  game.lastMove = { type: 'pass', playerId: playerId };
+  game.lastMove = { type: 'pass', playerId };
+  game.log.push(game.lastMove);
 
   if (game.consecutivePasses >= room.players.length) {
     game.roundOver = true;
@@ -243,6 +252,7 @@ function startNextRound(code) {
     hands,
     boneyard,
     chain: [],
+    log: [], // every play and pass this round, in order
     currentPlayerId: firstPlayerId,
     starterId: firstPlayerId,
     turnAt: Date.now(),

@@ -13,6 +13,7 @@ const {
 const TARGETS = [50, 100, 150, 200];
 const EMOTES = ['up', 'down', 'laugh', 'cry']; // match client/src/game/emotes.js
 const EMOTE_COOLDOWN_MS = 1200;
+const CHAT_COOLDOWN_MS = 500;
 
 // ── AWAY PLAYERS ──────────────────────────────────────────────────────────────
 const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30_000;    // in a game: then the server plays for them
@@ -184,9 +185,12 @@ io.on('connection', (socket) => {
     callback?.({ ok: true });
   });
 
-  socket.on('lobby:chat', ({ message }, callback) => {
+  socket.on('lobby:chat', ({ message } = {}, callback) => {
     const code = socket.data.roomCode;
-    if (!code) return;
+    if (!code) return callback?.({ ok: false, error: 'Not in a room' });
+    const now = Date.now();
+    if (now - (socket.data.lastChatAt || 0) < CHAT_COOLDOWN_MS) return callback?.({ ok: false, error: 'Slow down a little' });
+    socket.data.lastChatAt = now;
     const result = addChat({ code, playerId: socket.data.playerId, message });
     if (result.error) return callback?.({ ok: false, error: result.error });
     io.to(code).emit('chat:message', result.msg);

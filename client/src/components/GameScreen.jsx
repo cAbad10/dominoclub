@@ -3,6 +3,7 @@ import Board from './Board'
 import Domino from './Domino'
 import Seat from './Seat'
 import SoundButton from './SoundButton'
+import ChatPanel from './ChatPanel'
 import { assignAvatars } from '../game/avatars'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
 import { getSides, sideColor } from '../game/scoring'
@@ -69,7 +70,7 @@ function FirstTileZone({ active, onDrop, onClick }) {
 }
 
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
-export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote }) {
+export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote, onChat }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
   const [ghostTile, setGhostTile] = useState(null)
   const [ghostPos, setGhostPos] = useState({x:0,y:0})
@@ -253,6 +254,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
             )}
           </Board>
           <SoundButton/>
+          <ChatPanel chat={room.chat} log={game.log} players={players} myId={myId} onSend={onChat}/>
         </div>
       </div>
 

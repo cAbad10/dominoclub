@@ -152,6 +152,13 @@ export default function App() {
     else emit('game:emote', { emote: id }) // shown when the server sends it to the table
   }
 
+  // Resolves to whether it was sent, so the box can keep a message that wasn't
+  async function handleChat(message) {
+    const res = await emit('lobby:chat', { message })
+    if (!res?.ok) showToast(res?.error || "Couldn't send that")
+    return !!res?.ok
+  }
+
   // ── SOCKET LISTENERS ────────────────────────────────────────────────────────
   useEffect(() => {
     const offs = [
@@ -305,7 +312,7 @@ export default function App() {
       hostId: 'you', phase: 'playing',
       players, chat: [],
       game: {
-        hands, chain: [],
+        hands, chain: [], log: [],
         currentPlayerId: firstId,
         starterId: firstId,
         scores: newScores(players),
@@ -351,6 +358,7 @@ export default function App() {
     game.consecutivePasses = 0
     game.handCounts[pid] = hand.length
     game.lastMove = { type: 'play', playerId: pid, tile, side }
+    game.log = [...game.log, game.lastMove]
     game.roundOver = hand.length === 0
 
     return { ...currentRoom, game }
@@ -360,6 +368,7 @@ export default function App() {
     const game = cloneGame(currentRoom.game)
     game.consecutivePasses = (game.consecutivePasses || 0) + 1
     game.lastMove = { type: 'pass', playerId: pid }
+    game.log = [...game.log, game.lastMove]
     // A pass tells the table this player has neither open number
     const { L, R } = getChainEnds(game.chain)
     game.voids = { ...game.voids, [pid]: [...new Set([...(game.voids?.[pid] || []), L, R])] }
@@ -532,7 +541,7 @@ export default function App() {
     const newRoom = {
       ...prev,
       game: {
-        hands, chain: [],
+        hands, chain: [], log: [],
         currentPlayerId: firstId,
         starterId: firstId,
         scores: prev.game.scores,
@@ -709,6 +718,7 @@ export default function App() {
             onLeave={isDemo ? reset : leaveOnline}
             scoreHistory={scoreHistory}
             emotes={emotes} onEmote={handleEmote}
+            onChat={isDemo ? null : handleChat}
           />
           {roundResult && (
             <RoundModal

@@ -230,7 +230,8 @@ html, body, #root {
 }
 
 /* Square table, centred in the space available */
-.board-wrap { --face: 58px; position: absolute; inset: 44px 70px; display: flex; align-items: center; justify-content: center; }
+/* The table takes whatever is left after an avatar and a gap on every side */
+.board-wrap { --face: 52px; --gap: 12px; --edge: 6px; position: absolute; inset: calc(var(--face) + var(--gap) + var(--edge)); display: flex; align-items: center; justify-content: center; }
 .board-box { position: relative; flex-shrink: 0; }
 .board {
   position: relative;
@@ -283,12 +284,47 @@ html, body, #root {
 .table-btn:hover:not(:disabled) { transform: scale(1.08); }
 .sound-btn { position: absolute; left: 8px; bottom: 8px; z-index: 5; }
 
-/* ── SEATS ── one on each edge of the table, sitting on the frame */
+/* ── CHAT AND PLAYS ── */
+.chat-btn { position: absolute; right: 8px; bottom: 8px; z-index: 8; }
+.chat-unread {
+  position: absolute; right: -4px; top: -4px; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--red); color: #fff; font: 700 .66rem/1 var(--mono);
+}
+.chat-preview {
+  position: absolute; right: 60px; bottom: 12px; z-index: 8; max-width: min(240px, 60%);
+  padding: .45rem .7rem; border-radius: 14px 14px 3px 14px; cursor: pointer;
+  background: var(--surf2); border: 1px solid var(--br2); color: var(--tx); box-shadow: 0 4px 16px rgba(0,0,0,.45);
+  font: 400 .78rem/1.35 var(--font); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.chat-panel {
+  position: absolute; right: 8px; bottom: 8px; z-index: 9;
+  width: min(290px, calc(100% - 16px)); height: min(420px, calc(100% - 16px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--surf); border: 1px solid var(--br2); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6);
+}
+@media (max-width: 520px) { .chat-panel { height: min(340px, calc(100% - 16px)); } }
+.chat-tabs { display: flex; align-items: center; gap: .3rem; padding: .4rem; border-bottom: 1px solid var(--br); }
+.chat-close { width: 40px; height: 36px; background: none; border: none; color: var(--tx2); font-size: .95rem; cursor: pointer; }
+.chat-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .75rem; }
+.chat-msg { font-size: .85rem; line-height: 1.4; margin-bottom: .35rem; overflow-wrap: anywhere; }
+.chat-empty { color: var(--tx2); font-size: .8rem; }
+.chat-form { display: flex; gap: .4rem; padding: .5rem; border-top: 1px solid var(--br); }
+.chat-form .fi { flex: 1; min-width: 0; font-size: 16px; padding: .4rem .65rem; } /* 16px stops iPhones zooming in */
+.chat-form .btn:disabled { opacity: .45; cursor: default; }
+.chat-head { font: 500 .65rem var(--mono); color: var(--tx2); text-transform: uppercase; letter-spacing: .08em; margin: .1rem 0 .3rem; }
+.play-row + .chat-head { margin-top: .8rem; }
+.play-row { display: flex; align-items: center; gap: .5rem; min-height: 28px; font-size: .82rem; }
+.play-num { width: 1.4rem; font: 400 .68rem var(--mono); color: var(--tx2); }
+.play-who { flex: 1; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-none { color: var(--tx2); font-size: .78rem; }
+
+/* ── SEATS ── one beside each edge of the table, never touching it */
 .seat { position: absolute; z-index: 5; width: var(--face); }
-.seat.top { top: 0; left: 50%; translate: -50% -70%; }
-.seat.bottom { bottom: 0; left: 50%; translate: -50% 70%; z-index: 7; }
-.seat.left { left: 0; top: 50%; translate: -70% -50%; }
-.seat.right { right: 0; top: 50%; translate: 70% -50%; }
+.seat.top { bottom: calc(100% + var(--gap)); left: 50%; translate: -50% 0; }
+.seat.bottom { top: calc(100% + var(--gap)); left: 50%; translate: -50% 0; z-index: 7; }
+.seat.left { right: calc(100% + var(--gap)); top: 50%; translate: 0 -50%; }
+.seat.right { left: calc(100% + var(--gap)); top: 50%; translate: 0 -50%; }
 .seat-face {
   display: block; position: relative; width: var(--face); height: var(--face); padding: 0;
   border: 3px solid var(--side); border-radius: 50%; background: var(--surf2);
@@ -314,18 +350,29 @@ button.seat-face { cursor: pointer; }
 }
 .seat-name i { font-style: normal; font-weight: 400; opacity: .7; }
 .seat-name small { display: block; font-size: .56rem; font-weight: 400; color: var(--red); }
-.seat.left .seat-name, .seat.right .seat-name { top: calc(100% + 5px); left: 50%; translate: -50% 0; }
+/* names grow outwards, away from the table */
+.seat.left .seat-name { top: calc(100% + 5px); right: 0; }
+.seat.right .seat-name { top: calc(100% + 5px); left: 0; }
 .seat.top .seat-name { left: calc(100% + 12px); top: 0; }
 .seat.bottom .seat-name { left: calc(100% + 12px); bottom: 0; }
 
-@media (max-width: 520px) {
-  .board-wrap { --face: 46px; inset: 38px 20px; }
-  .seat.left { translate: -40% -50%; }
-  .seat.right { translate: 40% -50%; }
-  /* names stay on screen beside the table */
-  .seat.left .seat-name { left: 0; translate: none; max-width: 56px; }
-  .seat.right .seat-name { left: auto; right: 0; translate: none; max-width: 56px; }
+@media (max-width: 820px) and (min-height: 501px) {
+  .seat.left .seat-name, .seat.right .seat-name { max-width: 58px; }
   .seat.left i, .seat.right i { display: none; } /* the ring shows the team */
+}
+@media (max-width: 520px) {
+  .board-wrap { --face: 40px; --gap: 9px; --edge: 4px; }
+  .seat-face { border-width: 2px; }
+  .seat-count, .seat-smile { right: -4px; top: -7px; min-width: 18px; height: 18px; font-size: .62rem; }
+  .seat.left .seat-name, .seat.right .seat-name { max-width: 44px; padding: 1px 3px; font-size: .56rem; }
+}
+/* Phone on its side: no room above and below, so those two sit off the corners */
+@media (max-height: 500px) {
+  .board-wrap { --face: 34px; inset: 6px 140px; }
+  .seat.top { top: 0; bottom: auto; left: calc(100% + var(--gap)); translate: none; }
+  .seat.bottom { bottom: 0; top: auto; left: calc(100% + var(--gap)); translate: none; }
+  .seat.right .seat-name { left: calc(100% + 12px); top: 50%; translate: 0 -50%; }
+  .g-float-actions { right: auto !important; left: 60px; }
 }
 
 .emote-tray {

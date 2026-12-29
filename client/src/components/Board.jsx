@@ -54,9 +54,8 @@ export default function Board({ chain, roundOver, lastTile, lastSeat, ends, canL
   }, [chain.length])
 
   const { items, slots, view } = layoutChain(chain)
-  // Keep the tiles clear of the frame, and on phones of the players at each side
-  const margin = window.innerWidth <= 520 ? 32 : 18
-  const scale = Math.max(0, size - margin * 2) / view.span
+  // the frame is drawn inside the square, so keep the tiles clear of it
+  const scale = Math.max(0, size - 28) / view.span
   const [fx, fy] = SEAT_OFFSET[lastSeat] || [0, 0]
 
   return (
