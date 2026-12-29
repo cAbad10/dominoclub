@@ -1,33 +1,33 @@
 import React from 'react'
 import Domino from './Domino'
+import { getSides, sideColor } from '../game/scoring'
 
 // ── SCORE PROGRESS BAR ────────────────────────────────────────────────────────
-function ScoreBar({ t1, t2, target }) {
+function ScoreBar({ sides, scores, target }) {
   const total = target || 100
-  const p1 = Math.min(100, Math.round((t1 / total) * 100))
-  const p2 = Math.min(100, Math.round((t2 / total) * 100))
-
   return (
     <div style={{ margin: '.6rem 0 1rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '.3rem' }}>
-        <span style={{ fontSize: '.65rem', fontFamily: 'var(--mono)', color: 'var(--t1)' }}>Team 1 — {t1} pts</span>
-        <span style={{ fontSize: '.65rem', fontFamily: 'var(--mono)', color: 'var(--tx3)' }}>{total} to win</span>
-        <span style={{ fontSize: '.65rem', fontFamily: 'var(--mono)', color: 'var(--t2)' }}>{t2} pts — Team 2</span>
-      </div>
-      {/* Team 1 bar */}
-      <div style={{ height: 8, background: 'var(--surf3)', borderRadius: 4, marginBottom: 4, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${p1}%`, background: 'var(--t1)', borderRadius: 4, transition: 'width .4s ease' }} />
-      </div>
-      {/* Team 2 bar */}
-      <div style={{ height: 8, background: 'var(--surf3)', borderRadius: 4, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${p2}%`, background: 'var(--t2)', borderRadius: 4, transition: 'width .4s ease' }} />
-      </div>
+      {sides.map(s => {
+        const pts = scores?.[`t${s.id}`] || 0
+        return (
+          <div key={s.id} style={{ marginBottom: '.45rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '.2rem', fontSize: '.65rem', fontFamily: 'var(--mono)', color: sideColor(s.id) }}>
+              <span>{s.name}</span>
+              <span>{pts} pts</span>
+            </div>
+            <div style={{ height: 8, background: 'var(--surf3)', borderRadius: 4, overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${Math.min(100, Math.round((pts / total) * 100))}%`, background: sideColor(s.id), borderRadius: 4, transition: 'width .4s ease' }} />
+            </div>
+          </div>
+        )
+      })}
+      <div style={{ fontSize: '.65rem', fontFamily: 'var(--mono)', color: 'var(--tx3)' }}>{total} to win</div>
     </div>
   )
 }
 
 // ── SCORE HISTORY TABLE ───────────────────────────────────────────────────────
-function ScoreHistory({ history }) {
+function ScoreHistory({ sides, history }) {
   if (!history || history.length === 0) return null
 
   return (
@@ -37,28 +37,26 @@ function ScoreHistory({ history }) {
       </div>
       <div style={{ background: 'var(--surf2)', borderRadius: 8, overflow: 'hidden' }}>
         {/* Header */}
-        <div style={{ display: 'grid', gridTemplateColumns: '40px 1fr 1fr 80px', padding: '.35rem .6rem', borderBottom: '1px solid var(--br)', fontSize: '.6rem', color: 'var(--tx3)', fontFamily: 'var(--mono)', textTransform: 'uppercase' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: `28px repeat(${sides.length}, 1fr) 70px`, padding: '.35rem .6rem', borderBottom: '1px solid var(--br)', fontSize: '.6rem', color: 'var(--tx3)', fontFamily: 'var(--mono)', textTransform: 'uppercase' }}>
           <span>#</span>
-          <span style={{ color: 'var(--t1)' }}>Team 1</span>
-          <span style={{ color: 'var(--t2)' }}>Team 2</span>
+          {sides.map(s => <span key={s.id} style={{ color: sideColor(s.id), overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name}</span>)}
           <span>Points</span>
         </div>
         {/* Rows */}
         {history.map((row, i) => (
           <div key={i} style={{
-            display: 'grid', gridTemplateColumns: '40px 1fr 1fr 80px',
+            display: 'grid', gridTemplateColumns: `28px repeat(${sides.length}, 1fr) 70px`,
             padding: '.32rem .6rem',
             borderBottom: i < history.length - 1 ? '1px solid var(--br)' : 'none',
             fontSize: '.72rem', fontFamily: 'var(--mono)',
             background: i === history.length - 1 ? 'rgba(255,255,255,0.03)' : 'transparent',
           }}>
             <span style={{ color: 'var(--tx3)' }}>{row.round}</span>
-            <span style={{ color: row.winTeam === 1 ? 'var(--t1)' : 'var(--tx2)', fontWeight: row.winTeam === 1 ? 700 : 400 }}>
-              {row.t1}
-            </span>
-            <span style={{ color: row.winTeam === 2 ? 'var(--t2)' : 'var(--tx2)', fontWeight: row.winTeam === 2 ? 700 : 400 }}>
-              {row.t2}
-            </span>
+            {sides.map(s => (
+              <span key={s.id} style={{ color: row.winTeam === s.id ? sideColor(s.id) : 'var(--tx2)', fontWeight: row.winTeam === s.id ? 700 : 400 }}>
+                {row.scores[`t${s.id}`] || 0}
+              </span>
+            ))}
             <span style={{ color: 'var(--tx3)', fontSize: '.62rem' }}>
               {row.winTeam ? `+${row.points}${row.capicu ? ' ⚡' : ''}` : row.blocked ? 'blocked' : 'tied'}
             </span>
@@ -70,9 +68,9 @@ function ScoreHistory({ history }) {
 }
 
 // ── PLAYER HAND DISPLAY ───────────────────────────────────────────────────────
-function PlayerHand({ player, hand, isWinner, showAlways = false }) {
+function PlayerHand({ player, showTeam, hand, isWinner, showAlways = false }) {
   if (!player) return null
-  const tc = player.team === 1 ? 'var(--t1)' : 'var(--t2)'
+  const tc = sideColor(player.team)
   const pipCount = (hand || []).reduce((s, t) => s + t[0] + t[1], 0)
   const empty = !hand || hand.length === 0
 
@@ -88,7 +86,7 @@ function PlayerHand({ player, hand, isWinner, showAlways = false }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
           {isWinner && <span style={{ fontSize: '.7rem' }}>🏆</span>}
           <span style={{ fontSize: '.76rem', fontWeight: 700, color: tc }}>{player.name}</span>
-          <span style={{ fontSize: '.6rem', fontFamily: 'var(--mono)', color: 'var(--tx3)' }}>T{player.team}</span>
+          {showTeam && <span style={{ fontSize: '.6rem', fontFamily: 'var(--mono)', color: 'var(--tx3)' }}>T{player.team}</span>}
         </div>
         {empty
           ? <span style={{ fontSize: '.62rem', background: 'var(--green)', color: '#fff', borderRadius: 20, padding: '1px 8px', fontFamily: 'var(--mono)' }}>Out!</span>
@@ -106,8 +104,9 @@ function PlayerHand({ player, hand, isWinner, showAlways = false }) {
 }
 
 // ── ROUND MODAL ───────────────────────────────────────────────────────────────
-export function RoundModal({ scores, result, capicu, blocked, isHost, onNextRound, players, hands, scoreHistory, target }) {
-  const winTeamName = result?.winTeam ? `Team ${result.winTeam}` : null
+export function RoundModal({ mode, scores, result, capicu, blocked, isHost, onNextRound, players, hands, scoreHistory, target }) {
+  const sides = getSides({ mode, players })
+  const winTeamName = sides.find(s => s.id === result?.winTeam)?.name
 
   return (
     <div className="mw open">
@@ -122,10 +121,10 @@ export function RoundModal({ scores, result, capicu, blocked, isHost, onNextRoun
         </div>
 
         {/* Score progress */}
-        <ScoreBar t1={scores?.t1 || 0} t2={scores?.t2 || 0} target={target} />
+        <ScoreBar sides={sides} scores={scores} target={target} />
 
         {/* Round history */}
-        <ScoreHistory history={scoreHistory} />
+        <ScoreHistory sides={sides} history={scoreHistory} />
 
         {/* Remaining hands */}
         {players && hands && (
@@ -137,6 +136,7 @@ export function RoundModal({ scores, result, capicu, blocked, isHost, onNextRoun
               <PlayerHand
                 key={p.id}
                 player={p}
+                showTeam={mode !== 'ffa'}
                 hand={hands[p.id] || []}
                 isWinner={result?.winTeam === p.team && (!hands[p.id] || hands[p.id].length === 0)}
                 showAlways
@@ -155,19 +155,20 @@ export function RoundModal({ scores, result, capicu, blocked, isHost, onNextRoun
 }
 
 // ── WIN MODAL ─────────────────────────────────────────────────────────────────
-export function WinModal({ scores, winTeam, onPlayAgain, onHome, players, hands, scoreHistory, target }) {
+export function WinModal({ mode, scores, winTeam, onPlayAgain, onHome, players, hands, scoreHistory, target }) {
+  const sides = getSides({ mode, players })
   return (
     <div className="mw open">
       <div className="modal" style={{ maxWidth: 480, maxHeight: '88vh', overflowY: 'auto' }}>
         <div style={{ fontSize: '2rem', marginBottom: '.2rem' }}>🏆</div>
-        <div className="mt">Team {winTeam} Wins!</div>
+        <div className="mt">{sides.find(s => s.id === winTeam)?.name} Wins!</div>
         <div className="ms">Game complete · first to {target} pts</div>
 
         {/* Final score bars */}
-        <ScoreBar t1={scores?.t1 || 0} t2={scores?.t2 || 0} target={target} />
+        <ScoreBar sides={sides} scores={scores} target={target} />
 
         {/* Full round history */}
-        <ScoreHistory history={scoreHistory} />
+        <ScoreHistory sides={sides} history={scoreHistory} />
 
         {/* Final hands */}
         {players && hands && (
@@ -179,6 +180,7 @@ export function WinModal({ scores, winTeam, onPlayAgain, onHome, players, hands,
               <PlayerHand
                 key={p.id}
                 player={p}
+                showTeam={mode !== 'ffa'}
                 hand={hands[p.id] || []}
                 isWinner={p.team === winTeam && (!hands[p.id] || hands[p.id].length === 0)}
               />

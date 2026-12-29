@@ -25,7 +25,7 @@ function createRoom({ hostSocketId, hostName, mode, target }) {
 
   const room = {
     code,
-    mode,         // 'teams' | 'ffa'
+    mode,         // 'teams' | 'ffa' (singles)
     target,       // points to win
     hostId: hostSocketId,
     phase: 'lobby', // 'lobby' | 'playing'
@@ -65,7 +65,7 @@ function joinRoom({ code, socketId, playerName }) {
     connected: true,
   });
 
-  room.chat.push({ system: true, text: `${playerName} joined Team ${team}` });
+  room.chat.push({ system: true, text: room.mode === 'ffa' ? `${playerName} joined` : `${playerName} joined Team ${team}` });
   return { room };
 }
 
@@ -87,6 +87,17 @@ function setTeam({ code, socketId, team }) {
   return { room };
 }
 
+function setMode({ code, socketId, mode }) {
+  const room = rooms.get(code);
+  if (!room) return { error: 'Room not found' };
+  if (room.hostId !== socketId) return { error: 'Only the host can change the mode' };
+  if (room.phase !== 'lobby') return { error: 'Game already in progress' };
+  if (mode !== 'teams' && mode !== 'ffa') return { error: 'Unknown mode' };
+  room.mode = mode;
+  if (mode === 'teams') room.players.forEach((p, i) => { p.team = (i % 2) + 1; });
+  return { room };
+}
+
 function addChat({ code, socketId, message }) {
   const room = rooms.get(code);
   if (!room) return { error: 'Room not found' };
@@ -103,7 +114,11 @@ function startGame(code, socketId) {
   if (room.hostId !== socketId) return { error: 'Only host can start' };
   if (room.players.length < 2) return { error: 'Need at least 2 players' };
 
-  if (room.mode === 'teams' && room.players.length === 4) {
+  if (room.mode === 'ffa') {
+    // Singles: everyone is their own side
+    room.players.forEach((p, i) => { p.team = i + 1; });
+  } else {
+    if (room.players.length !== 4) return { error: 'Teams needs 4 players' };
     const t1 = room.players.filter(p => p.team === 1);
     const t2 = room.players.filter(p => p.team === 2);
     if (t1.length !== 2) return { error: 'Teams must be 2 vs 2' };
@@ -120,7 +135,7 @@ function startGame(code, socketId) {
     boneyard,
     chain: [],
     currentPlayerId: firstPlayerId,
-    scores: { t1: 0, t2: 0 },
+    scores: Object.fromEntries(room.players.map(p => [`t${p.team}`, 0])),
     consecutivePasses: 0,
     roundNum: 1,
   };
@@ -165,7 +180,7 @@ function playTile({ code, socketId, tile, side }) {
   // Check win
   if (hand.length === 0) {
     game.roundOver = true;
-    const result = calcRoundScore(socketId, room.players, game.hands, cap);
+    const result = calcRoundScore(socketId, room.players, game.hands, cap, room.mode);
     return { room, roundOver: true, result, capicu: cap };
   }
 
@@ -191,7 +206,7 @@ function passTurn({ code, socketId }) {
 
   if (game.consecutivePasses >= room.players.length) {
     game.roundOver = true;
-    const result = calcRoundScore(null, room.players, game.hands, false);
+    const result = calcRoundScore(null, room.players, game.hands, false, room.mode);
     return { room, roundOver: true, result, blocked: true };
   }
 
@@ -203,10 +218,9 @@ function applyRoundScore(code, result) {
   const room = rooms.get(code);
   if (!room || !room.game) return { error: 'No game' };
 
-  if (result.winTeam === 1) room.game.scores.t1 += result.points;
-  else if (result.winTeam === 2) room.game.scores.t2 += result.points;
+  if (result.winTeam) room.game.scores[`t${result.winTeam}`] += result.points;
 
-  const gameWon = room.game.scores.t1 >= room.target || room.game.scores.t2 >= room.target;
+  const gameWon = Object.values(room.game.scores).some(score => score >= room.target);
   return { room, gameWon };
 }
 
@@ -285,6 +299,7 @@ module.exports = {
   joinRoom,
   setReady,
   setTeam,
+  setMode,
   addChat,
   startGame,
   playTile,

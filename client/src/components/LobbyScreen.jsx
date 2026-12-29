@@ -1,11 +1,14 @@
 import React, { useState } from 'react'
 import { shareInvite } from '../game/invite'
+import { MODES, modeLabel, sideColor } from '../game/scoring'
 
-export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGame, onChat, onLeave, onToast }) {
+export default function LobbyScreen({ room, myId, onReady, onSetMode, onSetTeam, onStartGame, onChat, onLeave, onToast }) {
   const [chatInput, setChatInput] = useState('')
   const me = room.players.find(p => p.id === myId)
   const isHost = room.hostId === myId
-  const allFilled = room.players.length >= 2
+  const isTeams = room.mode !== 'ffa'
+  const minPlayers = isTeams ? 4 : 2
+  const allFilled = room.players.length >= minPlayers
   const allReady = allFilled && room.players.every(p => p.ready)
 
   async function handleInvite() {
@@ -26,7 +29,7 @@ export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGam
       <div style={{ width: '100%', maxWidth: 760 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '.9rem' }}>
           <button className="bk" onClick={onLeave}>← Leave</button>
-          <span className="tag">{room.mode === 'teams' ? 'Teams 2v2' : 'Free-for-All'}</span>
+          <span className="tag">{modeLabel(room.mode)}</span>
         </div>
 
         <div className="lw">
@@ -39,14 +42,14 @@ export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGam
               </div>
               <button className="btn bp" style={{ marginTop: 0 }} onClick={handleInvite}>Invite friends</button>
               <div className="pg">
-                {room.players.map(p => (
-                  <div key={p.id} className={`ps ${p.team === 1 ? 'f1' : 'f2'}`}>
+                {room.players.map((p, i) => (
+                  <div key={p.id} className="ps" style={{ borderStyle: 'solid', borderColor: sideColor(isTeams ? p.team : i + 1) }}>
                     <div className="pn">
                       {p.name}
                       {p.id === myId && <span style={{ fontSize: '.6rem', color: 'var(--tx2)' }}> (you)</span>}
                       {p.id === room.hostId && <span style={{ fontSize: '.6rem', color: 'var(--gold)' }}> ★</span>}
                     </div>
-                    <div className={`ptg ${p.team === 1 ? 'tc1' : 'tc2'}`}>Team {p.team}</div>
+                    {isTeams && <div className="ptg" style={{ color: sideColor(p.team) }}>Team {p.team}</div>}
                     {p.ready
                       ? <span className="rb">Ready</span>
                       : <span className="wb">Not ready</span>
@@ -61,6 +64,19 @@ export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGam
               </div>
             </div>
 
+            <div className="pan" style={{ marginBottom: '.75rem' }}>
+              <div className="pt">Game Mode</div>
+              {isHost ? (
+                <div className="pills" style={{ marginBottom: '.35rem' }}>
+                  {MODES.map(m => (
+                    <button key={m.id} className={'pill ' + (room.mode === m.id ? 'on' : '')} onClick={() => { if (room.mode !== m.id) onSetMode(m.id) }}>{m.label}</button>
+                  ))}
+                </div>
+              ) : <div className="pn">{modeLabel(room.mode)}</div>}
+              <div style={{ fontSize: '.7rem', color: 'var(--tx2)' }}>{MODES.find(m => m.id === room.mode)?.hint}</div>
+            </div>
+
+            {isTeams && (
             <div className="pan">
               <div className="pt">Your Team</div>
               <div style={{ display: 'flex', gap: '.45rem' }}>
@@ -72,6 +88,7 @@ export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGam
                 </button>
               </div>
             </div>
+            )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
@@ -117,6 +134,11 @@ export default function LobbyScreen({ room, myId, onReady, onSetTeam, onStartGam
                 <button className="btn bp" style={{ marginTop: '.3rem' }} onClick={onStartGame}>
                   Start Game →
                 </button>
+              )}
+              {!allFilled && (
+                <div style={{ fontSize: '.7rem', color: 'var(--tx2)', fontFamily: 'var(--mono)', marginTop: '.5rem', textAlign: 'center' }}>
+                  {isTeams ? 'Teams needs 4 players. With fewer, play Singles' : 'Waiting for one more player'}
+                </div>
               )}
               {isHost && !allReady && allFilled && (
                 <div style={{ fontSize: '.7rem', color: 'var(--tx3)', fontFamily: 'var(--mono)', marginTop: '.5rem', textAlign: 'center' }}>

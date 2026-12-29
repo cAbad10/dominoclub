@@ -92,17 +92,17 @@ function pipTotal(hand) {
   return hand.reduce((s, t) => s + t[0] + t[1], 0);
 }
 
-function calcRoundScore(winnerId, players, hands, isCapicu) {
+// player.team is the side a player scores for: 1-2 in teams, 1-4 in singles
+function calcRoundScore(winnerId, players, hands, isCapicu, mode) {
   if (!winnerId) {
-    // Blocked game - team with lowest pips wins difference
-    const teamPips = { 1: 0, 2: 0 };
-    players.forEach(p => { teamPips[p.team] += pipTotal(hands[p.id] || []); });
-    if (teamPips[1] < teamPips[2]) {
-      return { winTeam: 1, points: Math.ceil((teamPips[2] - teamPips[1]) / 5) * 5, blocked: true };
-    } else if (teamPips[2] < teamPips[1]) {
-      return { winTeam: 2, points: Math.ceil((teamPips[1] - teamPips[2]) / 5) * 5, blocked: true };
-    }
-    return { winTeam: null, points: 0, blocked: true };
+    // Blocked: the lowest side wins, and a tie for lowest scores nothing
+    const totals = {};
+    players.forEach(p => { totals[p.team] = (totals[p.team] || 0) + pipTotal(hands[p.id] || []); });
+    const [low, ...rest] = Object.entries(totals).sort((a, b) => a[1] - b[1]);
+    if (low[1] === rest[0][1]) return { winTeam: null, points: 0, blocked: true };
+    // Teams score the difference; in singles you collect everyone else's pips
+    const points = mode === 'ffa' ? rest.reduce((s, [, n]) => s + n, 0) : rest[0][1] - low[1];
+    return { winTeam: Number(low[0]), points: Math.ceil(points / 5) * 5, blocked: true };
   }
 
   const winner = players.find(p => p.id === winnerId);

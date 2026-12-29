@@ -6,6 +6,7 @@ import GameScreen from './components/GameScreen'
 import { RoundModal, WinModal } from './components/Modals'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
+import { MODES, assignSides, newScores, scoreRound } from './game/scoring'
 import { readInviteCode, clearInviteCode } from './game/invite'
 
 // ── DOMINO HELPERS ────────────────────────────────────────────────────────────
@@ -57,10 +58,6 @@ function buildEntry(tile, side, chain) {
   return { tile, eL: R, eR: flipped ? tile[0] : tile[1], flipped, side: 'right' }
 }
 
-function pipSum(hand) {
-  return (hand || []).reduce((s, t) => s + t[0] + t[1], 0)
-}
-
 function cloneGame(game) {
   return {
     ...game,
@@ -79,10 +76,10 @@ const ROUND_END_DELAY = 1800
 
 // ── PLAYERS ───────────────────────────────────────────────────────────────────
 const DEMO_PLAYERS = [
-  { id: 'you', name: 'You', team: 1, ready: true },
-  { id: 'bot2', name: 'Carlos', team: 2, ready: true },
-  { id: 'bot3', name: 'Ana', team: 1, ready: true },
-  { id: 'bot4', name: 'Roberto', team: 2, ready: true },
+  { id: 'you', name: 'You', ready: true },
+  { id: 'bot2', name: 'Carlos', ready: true },
+  { id: 'bot3', name: 'Ana', ready: true },
+  { id: 'bot4', name: 'Roberto', ready: true },
 ]
 
 // ── TOAST ─────────────────────────────────────────────────────────────────────
@@ -139,17 +136,17 @@ export default function App() {
         setMyHand(r.game?.hands?.[myId] || [])
         syncRoom(r)
       }),
-      on('game:roundOver', ({ scores, result, capicu, blocked }) => {
+      on('game:roundOver', ({ scores, hands, result, capicu, blocked }) => {
         clearTimeout(resultTimer.current)
         resultTimer.current = setTimeout(() => {
-          setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
+          setRoom(r => r ? { ...r, game: { ...r.game, scores, hands: hands || r.game.hands } } : r)
           setRoundResult({ scores, result, capicu, blocked })
         }, ROUND_END_DELAY)
       }),
-      on('game:over', ({ scores, result }) => {
+      on('game:over', ({ scores, hands, result }) => {
         clearTimeout(resultTimer.current)
         resultTimer.current = setTimeout(() => {
-          setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
+          setRoom(r => r ? { ...r, game: { ...r.game, scores, hands: hands || r.game.hands } } : r)
           setGameResult({ scores, winTeam: result?.winTeam }); setRoundResult(null)
         }, ROUND_END_DELAY)
       }),
@@ -203,19 +200,20 @@ export default function App() {
     demoActive.current = true
     const cfg = settings || demoForm
 
-    const hands = dealHands(DEMO_PLAYERS, 10)
-    const firstId = findFirst(hands, DEMO_PLAYERS)
+    const players = assignSides(DEMO_PLAYERS, cfg.mode)
+    const hands = dealHands(players, 10)
+    const firstId = findFirst(hands, players)
     const handCounts = {}
-    DEMO_PLAYERS.forEach(p => { handCounts[p.id] = hands[p.id].length })
+    players.forEach(p => { handCounts[p.id] = hands[p.id].length })
 
     const initialRoom = {
       code: 'DEMO', mode: cfg.mode, target: cfg.target, level: cfg.level,
       hostId: 'you', phase: 'playing',
-      players: DEMO_PLAYERS, chat: [],
+      players, chat: [],
       game: {
         hands, chain: [],
         currentPlayerId: firstId,
-        scores: { t1: 0, t2: 0 },
+        scores: newScores(players),
         consecutivePasses: 0,
         handCounts,
         roundNum: 1,
@@ -395,24 +393,11 @@ export default function App() {
   function endRound(currentRoom, winnerId, cap) {
     clearTimeout(botTimer.current)
     const { game, players, target } = currentRoom
-    let winTeam = null, points = 0
-
-    if (winnerId) {
-      const w = players.find(p => p.id === winnerId)
-      winTeam = w?.team
-      const opp = players.filter(p => p.id !== winnerId).reduce((s, p) => s + pipSum(game.hands[p.id]), 0)
-      points = Math.ceil(opp / 5) * 5
-      if (cap) points += 10
-    } else {
-      const tp = { 1: 0, 2: 0 }
-      players.forEach(p => { tp[p.team] = (tp[p.team] || 0) + pipSum(game.hands[p.id]) })
-      if (tp[1] < tp[2]) { winTeam = 1; points = Math.ceil((tp[2] - tp[1]) / 5) * 5 }
-      else if (tp[2] < tp[1]) { winTeam = 2; points = Math.ceil((tp[1] - tp[2]) / 5) * 5 }
-    }
-
+    const { winTeam, points } = scoreRound({
+      winnerId, players, hands: game.hands, mode: currentRoom.mode, capicu: cap,
+    })
     const scores = { ...game.scores }
-    if (winTeam === 1) scores.t1 += points
-    else if (winTeam === 2) scores.t2 += points
+    if (winTeam) scores[`t${winTeam}`] += points
 
     syncRoom({ ...currentRoom, game: { ...game, scores } })
 
@@ -420,16 +405,15 @@ export default function App() {
     const roundNum = currentRoom.game.roundNum || 1
     setScoreHistory(h => [...h, {
       round: roundNum,
-      t1: scores.t1,
-      t2: scores.t2,
+      scores,
       winTeam,
       points,
       capicu: cap,
       blocked: !winnerId,
     }])
 
-    if (scores.t1 >= target || scores.t2 >= target) {
-      setGameResult({ scores, winTeam: scores.t1 >= target ? 1 : 2 })
+    if (winTeam && scores[`t${winTeam}`] >= target) {
+      setGameResult({ scores, winTeam })
     } else {
       setRoundResult({ scores, result: { winTeam, points }, capicu: cap, blocked: !winnerId })
     }
@@ -505,6 +489,16 @@ export default function App() {
               </div>
               <div style={{ fontSize: '.7rem', color: 'var(--tx2)' }}>{BOT_LEVELS.find(l => l.id === demoForm.level).hint}</div>
             </div>
+            <div className="fg">
+              <label className="fl">Game Mode</label>
+              <div className="pills" style={{ marginBottom: '.35rem' }}>
+                {MODES.map(m => (
+                  <button key={m.id} className={'pill ' + (demoForm.mode === m.id ? 'on' : '')} onClick={() => setDemoForm(f => ({ ...f, mode: m.id }))}>{m.label}</button>
+                ))}
+              </div>
+              <div style={{ fontSize: '.7rem', color: 'var(--tx2)' }}>{MODES.find(m => m.id === demoForm.mode).hint}</div>
+            </div>
+            {demoForm.mode === 'teams' && (
             <div style={{ display: 'flex', gap: '.5rem', marginBottom: '1rem', background: 'var(--surf2)', borderRadius: 10, padding: 4 }}>
               <div style={{ flex: 1, textAlign: 'center', padding: '.6rem', background: 'var(--surf3)', borderRadius: 8, fontSize: '.8rem' }}>
                 <div style={{ fontSize: '.65rem', color: 'var(--tx3)', fontFamily: 'var(--mono)', marginBottom: 2 }}>You + Ana</div>
@@ -516,13 +510,7 @@ export default function App() {
                 <div style={{ color: 'var(--t2)', fontWeight: 700, fontSize: '.8rem' }}>Team 2</div>
               </div>
             </div>
-            <div className="fg">
-              <label className="fl">Game Mode</label>
-              <div className="pills">
-                <button className={'pill ' + (demoForm.mode === 'teams' ? 'on' : '')} onClick={() => setDemoForm(f => ({ ...f, mode: 'teams' }))}>Teams 2v2</button>
-                <button className={'pill ' + (demoForm.mode === 'ffa' ? 'on' : '')} onClick={() => setDemoForm(f => ({ ...f, mode: 'ffa' }))}>Free-for-All</button>
-              </div>
-            </div>
+            )}
             <div className="fg">
               <label className="fl">Points to Win</label>
               <select className="fi" value={demoForm.target} onChange={e => setDemoForm(f => ({ ...f, target: parseInt(e.target.value) }))}>
@@ -549,10 +537,12 @@ export default function App() {
             </div>
             <div className="fg">
               <label className="fl">Game Mode</label>
-              <div className="pills">
-                <button className={`pill ${createForm.mode === 'teams' ? 'on' : ''}`} onClick={() => setCreateForm(f => ({ ...f, mode: 'teams' }))}>Teams 2v2</button>
-                <button className={`pill ${createForm.mode === 'ffa' ? 'on' : ''}`} onClick={() => setCreateForm(f => ({ ...f, mode: 'ffa' }))}>Free-for-All</button>
+              <div className="pills" style={{ marginBottom: '.35rem' }}>
+                {MODES.map(m => (
+                  <button key={m.id} className={'pill ' + (createForm.mode === m.id ? 'on' : '')} onClick={() => setCreateForm(f => ({ ...f, mode: m.id }))}>{m.label}</button>
+                ))}
               </div>
+              <div style={{ fontSize: '.7rem', color: 'var(--tx2)' }}>{MODES.find(m => m.id === createForm.mode).hint}</div>
             </div>
             <div className="fg">
               <label className="fl">Points to Win</label>
@@ -593,6 +583,7 @@ export default function App() {
         <LobbyScreen
           room={room} myId={myId}
           onReady={r => emit('lobby:ready', { ready: r })}
+          onSetMode={mode => emit('lobby:setMode', { mode }).then(r => { if (!r?.ok) showToast(r?.error) })}
           onSetTeam={t => emit('lobby:setTeam', { team: t })}
           onStartGame={handleStartGame}
           onChat={m => emit('lobby:chat', { message: m })}
@@ -615,6 +606,7 @@ export default function App() {
               scores={roundResult.scores} result={roundResult.result}
               capicu={roundResult.capicu} blocked={roundResult.blocked}
               isHost={room.hostId === myId || isDemo}
+              mode={room.mode}
               onNextRound={handleNextRound}
               players={room.players}
               hands={room.game?.hands}
@@ -625,6 +617,7 @@ export default function App() {
           {gameResult && (
             <WinModal
               scores={gameResult.scores} winTeam={gameResult.winTeam}
+              mode={room.mode}
               onPlayAgain={isDemo ? () => startDemo(demoForm) : () => emit('game:start', {})}
               onHome={reset}
               players={room.players}
