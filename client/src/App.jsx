@@ -4,7 +4,7 @@ import { useAccount } from './hooks/useAccount'
 import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
-import AccountPanel from './components/AccountPanel'
+import WelcomeScreen from './components/WelcomeScreen'
 import { RoundModal, WinModal } from './components/Modals'
 import { canPlayTile, getChainEnds, isCapicu, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
@@ -528,6 +528,9 @@ export default function App() {
     }
   }
 
+  // Never covers a lobby or game already under way
+  const welcome = account.needsChoice && screen !== 'lobby' && screen !== 'game'
+
   // ── RENDER ────────────────────────────────────────────────────────────────────
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
@@ -542,7 +545,11 @@ export default function App() {
 
       {toast && <div className="ntf show">{toast}</div>}
 
-      {screen === 'home' && (
+      {welcome && (
+        <WelcomeScreen account={account} inviteCode={readInviteCode()} onGuest={account.continueAsGuest} />
+      )}
+
+      {!welcome && screen === 'home' && (
         <HomeScreen
           onCreate={() => setScreen('create')}
           onJoin={() => setScreen('join')}
@@ -553,7 +560,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'demoSetup' && (
+      {!welcome && screen === 'demoSetup' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
           <div className="fp">
@@ -603,7 +610,7 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'create' && (
+      {!welcome && screen === 'create' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
           <div className="fp">
@@ -636,10 +643,9 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'join' && (
+      {!welcome && screen === 'join' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
-          {!account.profile && <AccountPanel account={account} />}
           <div className="fp">
             <div className="ftt">Join Room</div>
             <div className="fg">

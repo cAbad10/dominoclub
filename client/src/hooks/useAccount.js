@@ -14,13 +14,28 @@ function getClient() {
   return clientPromise
 }
 
+const GUEST_KEY = 'domino-guest'
+const readGuest = () => {
+  try { return window.localStorage.getItem(GUEST_KEY) === '1' } catch (_) { return false }
+}
+
 export function useAccount({ connected, emit, on, onError }) {
   const [token, setToken] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(accountsEnabled)
   const [earned, setEarned] = useState(null)
+  const [guest, setGuestState] = useState(readGuest)
   const onErrorRef = useRef(onError)
   onErrorRef.current = onError
+
+  // Remembered on this device, so guests aren't asked on every visit
+  const setGuest = useCallback(on => {
+    setGuestState(on)
+    try {
+      if (on) window.localStorage.setItem(GUEST_KEY, '1')
+      else window.localStorage.removeItem(GUEST_KEY)
+    } catch (_) {}
+  }, [])
 
   // Follow the sign-in session, including its hourly token refresh
   useEffect(() => {
@@ -44,11 +59,11 @@ export function useAccount({ connected, emit, on, onError }) {
     emit('account:signIn', { accessToken: token }).then(res => {
       if (stale) return
       setLoading(false)
-      if (res.ok) setProfile(res.profile)
+      if (res.ok) { setProfile(res.profile); setGuest(false) }
       else onErrorRef.current(res.error)
     })
     return () => { stale = true }
-  }, [connected, token, emit])
+  }, [connected, token, emit, setGuest])
 
   useEffect(() => on('account:updated', ({ profile: p, earned: e }) => { setProfile(p); setEarned(e) }), [on])
 
@@ -82,5 +97,11 @@ export function useAccount({ connected, emit, on, onError }) {
 
   const clearEarned = useCallback(() => setEarned(null), [])
 
-  return { enabled: accountsEnabled, loading, profile, earned, clearEarned, signIn, signOut, rename }
+  // Accounts are on, and this person hasn't signed in or chosen to be a guest
+  const needsChoice = accountsEnabled && !profile && !guest
+
+  return {
+    needsChoice, continueAsGuest: () => setGuest(true),
+    enabled: accountsEnabled, loading, profile, earned, clearEarned, signIn, signOut, rename,
+  }
 }

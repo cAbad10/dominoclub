@@ -9,9 +9,9 @@ export default function AccountPanel({ account }) {
     return (
       <div className="acct">
         <button className="btn bs" style={{ marginTop: 0 }} disabled={account.loading} onClick={account.signIn}>
-          {account.loading ? 'Loading your account...' : 'Continue with Google'}
+          {account.loading ? 'Loading your account...' : 'Sign in with Google'}
         </button>
-        <div className="acct-note">Sign in to earn coins in online games. You can also play as a guest.</div>
+        <div className="acct-note">You're playing as a guest. Sign in to save your wins and earn coins.</div>
       </div>
     )
   }

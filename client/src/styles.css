@@ -58,6 +58,8 @@ html, body, #root {
 /* ── ACCOUNT ── */
 .acct { width: 100%; max-width: 380px; margin-bottom: 1rem; text-align: center; }
 .acct-note { font-size: .7rem; color: var(--tx2); margin-top: .4rem; }
+.welcome-invite { font-size: .85rem; margin-bottom: .8rem; }
+.welcome-invite b { color: var(--gold); font-family: var(--mono); letter-spacing: .1em; }
 .acct-row { display: flex; align-items: center; justify-content: center; gap: .7rem; }
 .acct-link { background: none; border: none; color: var(--tx2); font-family: var(--font); font-size: .75rem; text-decoration: underline; cursor: pointer; padding: .3rem 0; }
 .acct-link:hover { color: var(--tx); }
