@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import Domino from './Domino'
 import { sideColor } from '../game/scoring'
 
-const PREVIEW_MS = 4000
+const SWIPE_CLOSE_PX = 40
 
 function PlayRow({ player, isMe, move, number }) {
   return (
@@ -63,10 +63,8 @@ function Messages({ chat, players, myId, onSend }) {
 
 // Bubble in the corner of the table. Opens the chat and the list of plays.
 // Bot games have nobody to talk to (no onSend), so they only get the plays.
-export default function ChatPanel({ chat = [], log = [], players, myId, onSend }) {
-  const [open, setOpen] = useState(false)
+export default function ChatPanel({ chat = [], log = [], players, myId, onSend, open, setOpen }) {
   const [tab, setTab] = useState(onSend ? 'chat' : 'plays')
-  const [preview, setPreview] = useState(null)
   const newest = chat.findLast(m => m.ts) // notices like "Ana joined" have no time
   const reading = open && tab === 'chat'
 
@@ -75,35 +73,48 @@ export default function ChatPanel({ chat = [], log = [], players, myId, onSend }
   const unread = chat.filter(m => m.ts > readTs && m.playerId !== myId).length
   useEffect(() => { if (reading && newest?.ts) setReadTs(newest.ts) }, [reading, newest?.ts])
 
-  // With the chat closed, show a new message briefly beside the bubble
-  const seenTs = useRef(newest?.ts || 0)
-  useEffect(() => {
-    if (!newest?.ts || newest.ts <= seenTs.current) return
-    seenTs.current = newest.ts
-    if (reading || newest.playerId === myId) return
-    setPreview(newest)
-    const t = setTimeout(() => setPreview(null), PREVIEW_MS)
-    return () => clearTimeout(t)
-  }, [newest?.ts])
+  // Swipe the top of the panel down to put it away. Listens on the window,
+  // since the finger soon leaves the header.
+  const stopSwipe = useRef(null)
+  useEffect(() => () => stopSwipe.current?.(), [])
+  function startSwipe(e) {
+    const from = e.clientY
+    const move = m => {
+      if (m.clientY - from < SWIPE_CLOSE_PX) return
+      stop()
+      setOpen(false)
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+    }
+    stopSwipe.current?.()
+    stopSwipe.current = stop
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+  }
 
   const label = onSend ? 'Chat and plays' : 'Plays'
   return (
     <>
       {open && (
         <section className="chat-panel" aria-label={label}>
-          <div className="chat-tabs">
+          <div className="chat-tabs" onPointerDown={startSwipe}>
             {onSend && <button className={`pill ${tab === 'chat' ? 'on' : ''}`} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat{unread > 0 && ` (${unread})`}</button>}
             <button className={`pill ${tab === 'plays' ? 'on' : ''}`} aria-pressed={tab === 'plays'} onClick={() => setTab('plays')}>Plays</button>
-            <button className="chat-close" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
+            <button className="chat-close" aria-label="Close" onClick={() => setOpen(false)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
+            </button>
           </div>
           {tab === 'chat'
             ? <Messages chat={chat} players={players} myId={myId} onSend={onSend} />
             : <Plays players={players} myId={myId} log={log} />}
         </section>
       )}
-      {!open && preview && <button className="chat-preview" onClick={() => { setTab('chat'); setOpen(true); setPreview(null) }}><b>{preview.from}</b> {preview.text}</button>}
       {!open && (
-        <button className="table-btn chat-btn" aria-label={unread ? `${label}, ${unread} new` : label} onClick={() => { if (unread) setTab('chat'); setOpen(true); setPreview(null) }}>
+        <button className="table-btn chat-btn" aria-label={unread ? `${label}, ${unread} new` : label} onClick={() => { if (unread) setTab('chat'); setOpen(true) }}>
           💬{unread > 0 && <span className="chat-unread">{unread > 9 ? '9+' : unread}</span>}
         </button>
       )}

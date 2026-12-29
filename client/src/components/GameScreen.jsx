@@ -70,11 +70,12 @@ function FirstTileZone({ active, onDrop, onClick }) {
 }
 
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
-export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote, onChat }) {
+export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote, speech, onChat }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
   const [ghostTile, setGhostTile] = useState(null)
   const [ghostPos, setGhostPos] = useState({x:0,y:0})
   const [showHistory, setShowHistory] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
 
   if (!room?.game || !room?.players || !myId) {
     return (
@@ -165,7 +166,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
     : game.roundOver ? 'Round over' : `Waiting for ${curName}...`
 
   return (
-    <div className="game-wrap">
+    <div className={`game-wrap ${chatOpen?'chat-open':''}`}>
 
       {/* ── HEADER ── */}
       <div className="g-hdr">
@@ -236,7 +237,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
               <Seat
                 key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
                 isTurn={!game.roundOver && p.id===game.currentPlayerId}
-                showTeam={isTeams} tiles={handCounts[p.id]??0} emote={emotes?.[p.id]}
+                showTeam={isTeams} tiles={handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
                 onEmote={p.id===myId?onEmote:null}
               />
             ))}
@@ -254,7 +255,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
             )}
           </Board>
           <SoundButton/>
-          <ChatPanel chat={room.chat} log={game.log} players={players} myId={myId} onSend={onChat}/>
+          <ChatPanel chat={room.chat} log={game.log} players={players} myId={myId} onSend={onChat} open={chatOpen} setOpen={setChatOpen}/>
         </div>
       </div>
 

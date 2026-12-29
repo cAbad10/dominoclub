@@ -115,6 +115,7 @@ export default function App() {
   const [joinForm, setJoinForm] = useState(() => ({ name: '', code: readInviteCode() }))
   const [demoForm, setDemoForm] = useState({ mode: 'teams', target: 100, level: 'medium' })
   const [scoreHistory, setScoreHistory] = useState([])
+  const [speech, setSpeech] = useState({}) // playerId -> { text, ts, ms }, while showing
   const [emotes, setEmotes] = useState({}) // playerId -> { id, key }, while showing
 
   // refs so bot callbacks always see latest state without stale closures
@@ -147,6 +148,18 @@ export default function App() {
     }), EMOTE_SHOW_MS)
   }
 
+  // What someone just typed, shown briefly above their avatar. The chat keeps it.
+  function showSpeech({ playerId, text, ts }) {
+    if (!playerId) return
+    const ms = Math.min(5000, 2800 + text.length * 25) // longer messages take longer to read
+    setSpeech(all => ({ ...all, [playerId]: { text, ts, ms } }))
+    setTimeout(() => setSpeech(all => {
+      if (all[playerId]?.ts !== ts) return all
+      const { [playerId]: _gone, ...rest } = all
+      return rest
+    }), ms)
+  }
+
   function handleEmote(id) {
     if (isDemo) showEmote('you', id)
     else emit('game:emote', { emote: id }) // shown when the server sends it to the table
@@ -163,7 +176,10 @@ export default function App() {
   useEffect(() => {
     const offs = [
       on('lobby:updated', r => setRoom(p => (p ? { ...p, ...r } : p))),
-      on('chat:message', msg => setRoom(r => r ? { ...r, chat: [...(r.chat || []), msg] } : r)),
+      on('chat:message', msg => {
+        setRoom(r => r ? { ...r, chat: [...(r.chat || []), msg] } : r)
+        showSpeech(msg)
+      }),
       on('game:started', r => {
         setMyHand(r.game?.hands?.[myIdRef.current] || [])
         clearTimeout(resultTimer.current)
@@ -232,7 +248,7 @@ export default function App() {
     roomRef.current = null
     setScreen('home'); setRoom(null); setMyId(null)
     setMyHand([]); setRoundResult(null); setGameResult(null)
-    setIsDemo(false); setScoreHistory([]); setEmotes({})
+    setIsDemo(false); setScoreHistory([]); setEmotes({}); setSpeech({})
   }
 
   // ── RECONNECT ────────────────────────────────────────────────────────────────
@@ -718,7 +734,7 @@ export default function App() {
             onLeave={isDemo ? reset : leaveOnline}
             scoreHistory={scoreHistory}
             emotes={emotes} onEmote={handleEmote}
-            onChat={isDemo ? null : handleChat}
+            speech={speech} onChat={isDemo ? null : handleChat}
           />
           {roundResult && (
             <RoundModal
