@@ -95,7 +95,7 @@
   background: linear-gradient(#fff0b8, #ffcf6e 55%, #ff9f57);
   box-shadow: 0 0 90px 30px rgba(255,190,110,.5);
 }
-.scenery .skyline { position: absolute; left: 0; bottom: var(--horizon); width: 100%; height: 17%; }
+.scenery .skyline { position: absolute; left: 0; bottom: var(--horizon); width: 100%; height: max(17%, 14.2vw); }
 .scenery .far { fill: #a34a68; opacity: .75; }
 .scenery .near { fill: #45224f; }
 .scenery .lights { fill: #ffd27a; opacity: .85; }
@@ -107,7 +107,7 @@
 @media (max-width: 640px) {
   [data-theme="tropical"] .scenery { --horizon: 15%; }
   .scenery .sun { width: 170px; height: 170px; bottom: calc(var(--horizon) - 45px); }
-  .scenery .skyline { height: 11%; }
+  .scenery .skyline { height: max(11%, 14.2vw); }
   .palm { height: 62%; }
   .palm-l { left: -128px; }
   .palm-r { right: -122px; height: 46%; }
