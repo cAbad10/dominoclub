@@ -4,6 +4,7 @@ import Domino from './Domino'
 import Seat from './Seat'
 import Shuffle from './Shuffle'
 import SoundButton from './SoundButton'
+import Reactions from './Reactions'
 import ChatPanel from './ChatPanel'
 import { assignAvatars } from '../game/avatars'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
@@ -242,7 +243,6 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
                 key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
                 isTurn={!dealing && !game.roundOver && p.id===game.currentPlayerId}
                 tiles={dealing?null:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
-                onEmote={p.id===myId?onEmote:null}
               />
             ))}
           >
@@ -259,6 +259,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
             )}
           </Board>
           <SoundButton/>
+          <Reactions onEmote={onEmote}/>
           <ChatPanel chat={room.chat} log={game.log} players={players} myId={myId} onSend={onChat} open={chatOpen} setOpen={setChatOpen}/>
         </div>
       </div>

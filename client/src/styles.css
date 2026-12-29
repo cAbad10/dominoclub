@@ -291,7 +291,8 @@ html, body, #root {
   cursor: pointer; transition: transform .15s;
 }
 .table-btn:hover:not(:disabled) { transform: scale(1.08); }
-.sound-btn { position: absolute; left: 8px; bottom: 8px; z-index: 5; }
+.sound-btn { position: absolute; right: 8px; top: 8px; z-index: 5; }
+.reactions { position: absolute; left: 8px; bottom: 8px; z-index: 21; }
 
 /* ── CHAT AND PLAYS ── */
 .chat-btn { position: absolute; right: 8px; bottom: 8px; z-index: 8; }
@@ -324,7 +325,7 @@ html, body, #root {
 /* ── SEATS ── one beside each edge of the table, never touching it */
 .seat { position: absolute; z-index: 5; width: var(--face); }
 .seat.top { bottom: calc(100% + var(--gap)); left: 50%; translate: -50% 0; }
-.seat.bottom { top: calc(100% + var(--gap)); left: 50%; translate: -50% 0; z-index: 7; }
+.seat.bottom { top: calc(100% + var(--gap)); left: 50%; translate: -50% 0; }
 .seat.left { right: calc(100% + var(--gap)); top: 50%; translate: 0 -50%; }
 .seat.right { left: calc(100% + var(--gap)); top: 50%; translate: 0 -50%; }
 .seat-face {
@@ -332,17 +333,9 @@ html, body, #root {
   border: 3px solid var(--side); border-radius: 50%; background: var(--surf2);
   box-shadow: 0 3px 10px rgba(0,0,0,.5); transition: box-shadow .2s;
 }
-button.seat-face { cursor: pointer; }
 .seat-face img { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .seat.turn .seat-face { box-shadow: 0 0 0 3px var(--green), 0 0 16px 3px var(--green); }
 .seat.away img { filter: grayscale(1) brightness(.55); }
-/* Your own avatar opens the reactions */
-.seat-smile {
-  position: absolute; left: -14px; bottom: -5px; height: 22px; padding: 0 5px 0 3px;
-  display: flex; align-items: center; gap: 1px; font-size: .8rem; line-height: 1;
-  background: var(--surf2); color: var(--tx); border: 1px solid var(--br2); border-radius: 11px;
-}
-.seat-smile b { font: 700 .8rem/1 var(--mono); }
 .seat-name {
   position: absolute; display: grid; justify-items: start; width: max-content; max-width: 130px;
   padding: 2px 7px; border-radius: 9px; background: rgba(14,17,23,.88);
@@ -415,12 +408,12 @@ button.seat-face { cursor: pointer; }
   .chat-tabs::before { content: ''; position: absolute; top: 5px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--br2); }
   .chat-open .board-wrap { bottom: calc(var(--face) + var(--gap) + 5px + var(--chat-h)); }
   .chat-open .g-float-actions { top: calc(-40px - var(--chat-h)); }
-  .chat-open .sound-btn { display: none; }
+  .chat-open .reactions { bottom: calc(var(--chat-h) + 5px); }
 }
 /* Phones: Left and Right sit either side of your avatar, and Pass to its right */
 @media (max-width: 520px) and (min-height: 501px) {
   .chat-open .seat.bottom .seat-name { display: none; }
-  .chat-open .g-float-actions { left: 8px; right: 8px; transform: none; justify-content: space-between; }
+  .chat-open .g-float-actions { left: 58px; right: 8px; transform: none; justify-content: space-between; }
   .chat-open .btn-paso { margin-left: auto; }
 }
 @keyframes chat-up { from { transform: translateY(100%); } }
@@ -430,13 +423,20 @@ button.seat-face { cursor: pointer; }
   .chat-open .board-wrap { right: calc(var(--face) + var(--gap) + var(--edge) + 298px); }
   .chat-open .g-float-actions { right: calc(50% + 199px); }
 }
-@media (max-height: 500px) { .chat-open .board-wrap { left: 80px; right: 400px; } }
-
-.emote-tray {
-  position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0;
-  display: flex; gap: 6px; padding: 6px;
-  background: var(--surf2); border: 1px solid var(--br2); border-radius: 30px; box-shadow: 0 4px 16px rgba(0,0,0,.45);
+@media (max-height: 500px) {
+  .chat-open .board-wrap { left: 80px; right: 400px; }
+  .chat-open .sound-btn { display: none; } /* the chat covers its corner */
 }
+
+/* Rolls out to the right of its button, over anything in the way */
+.emote-tray {
+  position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%;
+  display: flex; gap: 6px; padding: 5px;
+  background: var(--surf2); border: 1px solid var(--br2); border-radius: 30px; box-shadow: 0 4px 16px rgba(0,0,0,.45);
+  animation: roll-out .22s ease-out;
+}
+@keyframes roll-out { from { clip-path: inset(0 100% 0 0 round 30px); transform: translateX(-14px); } to { clip-path: inset(0 0 0 0 round 30px); } }
+@media (prefers-reduced-motion: reduce) { .emote-tray { animation: none; } }
 /* Reactions pop out from the avatar towards the middle of the table */
 .emote-bubble {
   position: absolute; z-index: 2; pointer-events: none;
