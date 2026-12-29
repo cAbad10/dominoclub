@@ -3,7 +3,7 @@ import { EMOTES, EMOTE_COOLDOWN_MS } from '../game/emotes'
 import { sideColor } from '../game/scoring'
 
 // A player at their edge of the table. Your own avatar (the one given onEmote) opens the reactions.
-export default function Seat({ seat, player, face, isTurn, showTeam, tiles, emote, onEmote }) {
+export default function Seat({ seat, player, face, isTurn, showTeam, tiles, emote, speech, onEmote }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const sentAt = useRef(0)
@@ -42,6 +42,9 @@ export default function Seat({ seat, player, face, isTurn, showTeam, tiles, emot
         <div className="emote-tray">
           {EMOTES.map(e => <button key={e.id} className="table-btn" aria-label={e.label} onClick={() => send(e.id)}>{e.icon}</button>)}
         </div>
+      )}
+      {speech && !shown && !open && (
+        <div key={speech.ts} className="speech" style={{ '--show': `${speech.ms}ms` }} aria-hidden="true"><span>{speech.text}</span></div>
       )}
       {shown && !open && <div key={emote.key} className="emote-bubble" role="status" aria-label={`${player.name}: ${shown.label}`}>{shown.icon}</div>}
     </div>
