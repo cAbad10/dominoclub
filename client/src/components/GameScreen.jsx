@@ -16,6 +16,7 @@ function FeltCanvas() {
       const ctx = c.getContext('2d'), W = c.width, H = c.height
       // Wood-like felt background
       ctx.fillStyle = getComputedStyle(c).getPropertyValue('--felt').trim(); ctx.fillRect(0, 0, W, H)
+      if (document.documentElement.dataset.theme === 'tropical') return drawPatioTable(ctx, W, H)
       ctx.strokeStyle = 'rgba(255,255,255,0.022)'; ctx.lineWidth = 1
       for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke() }
       for (let y = 0; y < H; y += 32) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke() }
@@ -33,6 +34,28 @@ function FeltCanvas() {
     return () => ro.disconnect()
   }, [])
   return <canvas ref={ref} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} />
+}
+
+// Tropical look: lamp-lit cloth with a rosette taken from Cuban floor tiles
+function drawPatioTable(ctx, W, H) {
+  const light = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, W*.72)
+  light.addColorStop(0, 'rgba(120,235,205,0.20)'); light.addColorStop(1, 'rgba(0,14,22,0.42)')
+  ctx.fillStyle = light; ctx.fillRect(0, 0, W, H)
+  ctx.strokeStyle = 'rgba(255,196,110,0.30)'; ctx.lineWidth = 1.5
+  ctx.strokeRect(12, 12, W-24, H-24)
+  ctx.save(); ctx.translate(W/2, H/2)
+  ctx.strokeStyle = 'rgba(255,214,150,0.13)'
+  for (const [r, petals] of [[W*.40, 16], [W*.25, 8]]) {
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.stroke()
+    for (let i = 0; i < petals; i++) {
+      ctx.save(); ctx.rotate(i*Math.PI*2/petals)
+      const w = r*Math.PI/petals*.95
+      ctx.beginPath(); ctx.moveTo(0, -r*.62)
+      ctx.quadraticCurveTo(w, -r*.8, 0, -r); ctx.quadraticCurveTo(-w, -r*.8, 0, -r*.62); ctx.stroke()
+      ctx.restore()
+    }
+  }
+  ctx.restore()
 }
 
 // ── OPPONENT CARD ─────────────────────────────────────────────────────────────
@@ -71,9 +94,9 @@ function OppCard({ player, showTeam, isActive, handCount, vertical=false }) {
         {awayTag}
         {showTeam && <div style={{fontSize:'.6rem',fontFamily:'var(--mono)',color:tc,opacity:.6}}>T{player.team}</div>}
       </div>
-      <div style={{display:'flex',gap:2,justifyContent:'center'}}>
+      <div style={{display:'flex',gap:2,justifyContent:'center',width:'100%'}}>
         {Array.from({length:show}).map((_,i)=>(
-          <div key={i} style={{width:15,height:9,borderRadius:2,background:danger?'#5a1a1a':'var(--surf3)',border:`1px solid ${danger?'var(--red)':'var(--br2)'}`}}/>
+          <div key={i} style={{flex:'0 1 15px',minWidth:4,height:9,borderRadius:2,background:danger?'#5a1a1a':'var(--surf3)',border:`1px solid ${danger?'var(--red)':'var(--br2)'}`}}/>
         ))}
         {count>show && <div style={{fontSize:'.48rem',color:'var(--tx3)',fontFamily:'var(--mono)'}}>+{count-show}</div>}
       </div>

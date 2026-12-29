@@ -66,7 +66,7 @@ function hit(ac, out, at, level, pitch) {
 // Schedule one tile landing. Separate from playTileSound so it can be rendered offline.
 export function tileSound(ac, at, { slam = false } = {}) {
   const pitch = 0.94 + Math.random() * 0.12 // no two tiles sound quite the same
-  const level = slam ? 0.75 : 0.5
+  const level = slam ? 0.4 : 0.28
   hit(ac, ac.destination, at, level, pitch)
   hit(ac, ac.destination, at + 0.055, level * 0.28, pitch * 1.08) // the other edge settling
 }

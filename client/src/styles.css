@@ -30,55 +30,87 @@
   --mono: 'JetBrains Mono', monospace;
 }
 
-/* Sunny, light version. Same layout, different colours. */
+/* Havana at sunset: same dark structure as Classic, warmer and richer */
 [data-theme="tropical"] {
-  --bg: #d3f0ee;
-  --surf: #fffdf6;
-  --surf2: #f3f7ee;
-  --surf3: #d5e8e2;
-  --br: rgba(12,74,82,0.14);
-  --br2: rgba(12,74,82,0.28);
-  --tx: #0d3b44;
-  --tx2: #3f666d;
-  --tx3: #557980;
-  --gold: #c2410c;
-  --gold2: #9f340a;
-  --green: #15803d;
-  --red: #c81e3a;
-  --t1: #b8400e;
-  --t2: #0b66a8;
-  --t3: #177a3e;
-  --t4: #a3218e;
-  --on-gold: #fff;
-  --felt: #0f7f6e;
-  --frame: #a8662f;
-  --frame-edge: #74421a;
-  --hand: #fff6df;
-  --tray: #9a6233;
+  --bg: #0c2530;
+  --surf: #12303b;
+  --surf2: #1a3e49;
+  --surf3: #27525c;
+  --br: rgba(255,226,180,0.13);
+  --br2: rgba(255,226,180,0.26);
+  --tx: #fff3df;
+  --tx2: #cfc8b6;
+  --tx3: #9fb0ac;
+  --gold: #ffb547;
+  --gold2: #ffa226;
+  --green: #7fd99a;
+  --red: #ff6f61;
+  --t1: #ffb547;
+  --t2: #58d3dc;
+  --t3: #b4e06f;
+  --t4: #ff9db0;
+  --on-gold: #2b1405;
+  --felt: #0d5753;
+  --frame: #6d2f1c;
+  --frame-edge: #32130a;
+  --hand: #0f2933;
+  --tray: #47200f;
 }
-/* The table itself is still dark, so its markers need the bright versions */
-[data-theme="tropical"] .board { --green: #c9f7a6; --gold: #ffd23f; }
-[data-theme="tropical"] .board-tile.last { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px rgba(255,210,63,.7); }
-[data-theme="tropical"] .g-team, [data-theme="tropical"] .g-turn { background: var(--surf2); }
-[data-theme="tropical"] .g-tiles { --green: #ffd23f; }
-[data-theme="tropical"] .hcard, [data-theme="tropical"] .fp, [data-theme="tropical"] .pan { box-shadow: 0 6px 20px rgba(12,74,82,.14); }
+[data-theme="tropical"] .logo, [data-theme="tropical"] .mt { font-family: 'Limelight', var(--font); font-weight: 400; letter-spacing: 0; }
+[data-theme="tropical"] .logo { font-size: clamp(3rem, 12vw, 4.6rem); line-height: 1.1; text-shadow: 0 3px 18px rgba(30,8,40,.55); }
+[data-theme="tropical"] .mt { font-size: 1.6rem; }
+/* Extra room below lifts the menus clear of the skyline */
+[data-theme="tropical"] .screen { position: relative; padding-bottom: 24vh; }
+[data-theme="tropical"] .screen .sub, [data-theme="tropical"] .screen > .acct .acct-note, [data-theme="tropical"] .look, [data-theme="tropical"] .bk { color: #ffeeda; text-shadow: 0 1px 6px rgba(35,10,45,.8); }
+[data-theme="tropical"] .hcard, [data-theme="tropical"] .fp, [data-theme="tropical"] .pan {
+  background: rgba(14,40,52,.84);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(20,6,30,.35);
+}
+[data-theme="tropical"] .hcard:hover { background: rgba(26,62,73,.92); }
+[data-theme="tropical"] .hci { display: none; }
+[data-theme="tropical"] .hct { font-size: 1.1rem; }
+[data-theme="tropical"] .bp { background: linear-gradient(#ffc566, #ff9b3d); box-shadow: 0 3px 12px rgba(80,20,10,.35); }
+[data-theme="tropical"] .bp:hover { background: linear-gradient(#ffd07f, #ffa650); }
+
+/* Tiled patio floor, darkening away from the table */
+[data-theme="tropical"] .g-table { background: radial-gradient(circle, transparent 35%, rgba(6,18,25,.75) 100%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%235fc7c0' stroke-opacity='.2' stroke-width='1.5'%3E%3Cpath d='M0 0h96v96H0z' stroke-opacity='.1'/%3E%3Ccircle cx='0' cy='0' r='30'/%3E%3Ccircle cx='96' cy='0' r='30'/%3E%3Ccircle cx='0' cy='96' r='30'/%3E%3Ccircle cx='96' cy='96' r='30'/%3E%3Cpath d='M48 14C60 32 64 36 82 48 64 60 60 64 48 82 36 64 32 60 14 48 32 36 36 32 48 14Z' stroke='%23ffb547'/%3E%3Cpath d='M48 32c4 10 6 12 16 16-10 4-12 6-16 16-4-10-6-12-16-16 10-4 12-6 16-16Z' fill='%23ffb547' fill-opacity='.12' stroke='none'/%3E%3C/svg%3E") center / 96px, #14444d; }
+/* Polished mahogany with a brass inlay */
+[data-theme="tropical"] .board {
+  border-color: #7a3620 #64290f #52200f #6d2f1c;
+  box-shadow: inset 0 0 0 1.5px rgba(255,190,100,.55), 0 0 0 1px var(--frame-edge), 0 14px 40px rgba(0,0,0,.6);
+}
+[data-theme="tropical"] .g-tile-tray { background: linear-gradient(#582a15, #3d1a0c); border-color: rgba(255,190,100,.28); }
+[data-theme="tropical"] .board-tile.last { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(255,181,71,.65); }
 
 .scenery { display: none; }
 [data-theme="tropical"] .scenery {
+  --horizon: 16%;
   display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
-  background: linear-gradient(#a9e4ec 0%, #dff5ec 48%, #fff0cc 82%);
+  background: linear-gradient(#232555 0%, #5b3270 24%, #a8456f 44%, #e76a5b 60%, #ffab5e 76%);
 }
-[data-theme="tropical"] .screen { position: relative; }
-.sun { position: absolute; top: 7%; right: 16%; width: 110px; height: 110px; border-radius: 50%; background: #ffd866; box-shadow: 0 0 0 22px rgba(255,216,102,.28), 0 0 0 48px rgba(255,216,102,.14); }
-.sea { position: absolute; left: 0; bottom: 0; width: 100%; height: 17%; }
-.palm { position: absolute; bottom: 1%; height: 62%; }
-.palm-l { left: -70px; }
-.palm-r { right: -80px; height: 48%; transform: scaleX(-1); }
+.scenery .sun {
+  position: absolute; left: 50%; bottom: calc(var(--horizon) - 60px); translate: -50% 0;
+  width: 240px; height: 240px; border-radius: 50%;
+  background: linear-gradient(#fff0b8, #ffcf6e 55%, #ff9f57);
+  box-shadow: 0 0 90px 30px rgba(255,190,110,.5);
+}
+.scenery .skyline { position: absolute; left: 0; bottom: var(--horizon); width: 100%; height: 17%; }
+.scenery .far { fill: #a34a68; opacity: .75; }
+.scenery .near { fill: #45224f; }
+.scenery .lights { fill: #ffd27a; opacity: .85; }
+.scenery .sea { position: absolute; left: 0; right: 0; bottom: 0; height: var(--horizon); background: linear-gradient(#c65b63, #6b3a68 28%, #27315d 68%, #162445); }
+.scenery .sea svg { position: absolute; left: 50%; translate: -50% 0; width: 520px; max-width: 100%; height: 100%; fill: #ffd591; opacity: .6; }
+.palm { position: absolute; bottom: -2%; height: 88%; fill: #1d1235; }
+.palm-l { left: -120px; }
+.palm-r { right: -130px; height: 66%; transform: scaleX(-1); }
 @media (max-width: 640px) {
-  .sun { width: 70px; height: 70px; top: 5%; right: 10%; }
-  .palm { height: 27%; }
-  .palm-l { left: -66px; }
-  .palm-r { right: -64px; height: 22%; }
+  [data-theme="tropical"] .scenery { --horizon: 15%; }
+  .scenery .sun { width: 170px; height: 170px; bottom: calc(var(--horizon) - 45px); }
+  .scenery .skyline { height: 11%; }
+  .palm { height: 62%; }
+  .palm-l { left: -128px; }
+  .palm-r { right: -122px; height: 46%; }
 }
 
 .look { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-top: 1.4rem; font-size: .75rem; color: var(--tx2); }
@@ -313,6 +345,7 @@ html, body, #root {
 @media (max-width: 520px) {
   .g-side { display: none; }
   .g-opp-narrow { display: block; }
+  .g-opps > * { flex: 1 1 0; min-width: 0; }
 }
 
 /* The green felt table */

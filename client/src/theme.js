@@ -3,7 +3,7 @@ const KEY = 'domino-theme'
 
 export const THEMES = [
   { id: 'classic', label: 'Classic' },
-  { id: 'tropical', label: 'Tropical' },
+  { id: 'tropical', label: 'Havana' },
 ]
 
 export function readTheme() {
