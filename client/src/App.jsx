@@ -8,6 +8,7 @@ import WelcomeScreen from './components/WelcomeScreen'
 import { RoundModal, WinModal } from './components/Modals'
 import { enableSound } from './game/sound'
 import { EMOTE_SHOW_MS } from './game/emotes'
+import { shuffleTime } from './game/shuffle'
 import { canPlayTile, getChainEnds, isCapicu, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
 import { MODES, assignSides, newScores, scoreRound } from './game/scoring'
@@ -116,12 +117,14 @@ export default function App() {
   const [demoForm, setDemoForm] = useState({ mode: 'teams', target: 100, level: 'medium' })
   const [scoreHistory, setScoreHistory] = useState([])
   const [speech, setSpeech] = useState({}) // playerId -> { text, ts, ms }, while showing
+  const [shuffling, setShuffling] = useState(0) // changes for each shuffle, 0 when there is none
   const [emotes, setEmotes] = useState({}) // playerId -> { id, key }, while showing
 
   // refs so bot callbacks always see latest state without stale closures
   const roomRef = useRef(null)
   const botTimer = useRef(null)
   const resultTimer = useRef(null)
+  const shuffleTimer = useRef(null)
   const demoActive = useRef(false)
   const myIdRef = useRef(null)
 
@@ -136,6 +139,20 @@ export default function App() {
   }
 
   useEffect(enableSound, [])
+
+  // ── SHUFFLE ──────────────────────────────────────────────────────────────────
+  // Shown as a round starts, not when someone comes back to one
+  function startShuffle() {
+    clearTimeout(shuffleTimer.current)
+    const ms = shuffleTime()
+    if (!ms) return setShuffling(0)
+    setShuffling(n => n + 1)
+    shuffleTimer.current = setTimeout(() => setShuffling(0), ms)
+  }
+  function stopShuffle() {
+    clearTimeout(shuffleTimer.current)
+    setShuffling(0)
+  }
 
   // ── EMOTES ───────────────────────────────────────────────────────────────────
   function showEmote(playerId, id) {
@@ -183,7 +200,7 @@ export default function App() {
       on('game:started', r => {
         setMyHand(r.game?.hands?.[myIdRef.current] || [])
         clearTimeout(resultTimer.current)
-        syncRoom(r); setScreen('game')
+        syncRoom(r); setScreen('game'); startShuffle()
         setRoundResult(null); setGameResult(null)
         account.clearEarned()
       }),
@@ -208,7 +225,7 @@ export default function App() {
       on('game:roundStarted', r => {
         setMyHand(r.game?.hands?.[myIdRef.current] || [])
         clearTimeout(resultTimer.current)
-        syncRoom(r); setRoundResult(null)
+        syncRoom(r); setRoundResult(null); startShuffle()
       }),
       on('player:left', ({ playerName, away, room: r }) => {
         showToast(away ? `${playerName} lost connection` : `${playerName} left`)
@@ -244,6 +261,7 @@ export default function App() {
   function reset() {
     clearTimeout(botTimer.current)
     clearTimeout(resultTimer.current)
+    stopShuffle()
     demoActive.current = false
     roomRef.current = null
     setScreen('home'); setRoom(null); setMyId(null)
@@ -263,6 +281,7 @@ export default function App() {
     saveSeat(seat)
     clearInviteCode()
     clearTimeout(resultTimer.current)
+    stopShuffle()
     const { room: r, playerId } = res
     const summary = r.game?.summary
     setMyId(playerId)
@@ -346,9 +365,10 @@ export default function App() {
     setScoreHistory([])
     syncRoom(initialRoom)
     setScreen('game')
+    startShuffle()
 
     if (firstId !== 'you') {
-      botTimer.current = setTimeout(() => runBots(), 1200)
+      botTimer.current = setTimeout(() => runBots(), shuffleTime() + 1200)
     }
   }
 
@@ -569,9 +589,10 @@ export default function App() {
 
     setMyHand([...hands['you']])
     syncRoom(newRoom)
+    startShuffle()
 
     if (firstId !== 'you') {
-      botTimer.current = setTimeout(() => runBots(), 1200)
+      botTimer.current = setTimeout(() => runBots(), shuffleTime() + 1200)
     }
   }
 
@@ -732,7 +753,7 @@ export default function App() {
             onPlayTile={handlePlayTile}
             onPass={handlePass}
             onLeave={isDemo ? reset : leaveOnline}
-            scoreHistory={scoreHistory}
+            scoreHistory={scoreHistory} shuffling={shuffling}
             emotes={emotes} onEmote={handleEmote}
             speech={speech} onChat={isDemo ? null : handleChat}
           />

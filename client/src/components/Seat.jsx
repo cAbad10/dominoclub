@@ -3,7 +3,7 @@ import { EMOTES, EMOTE_COOLDOWN_MS } from '../game/emotes'
 import { sideColor } from '../game/scoring'
 
 // A player at their edge of the table. Your own avatar (the one given onEmote) opens the reactions.
-export default function Seat({ seat, player, face, isTurn, showTeam, tiles, emote, speech, onEmote }) {
+export default function Seat({ seat, player, face, isTurn, tiles, emote, speech, onEmote }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef(null)
   const sentAt = useRef(0)
@@ -25,19 +25,26 @@ export default function Seat({ seat, player, face, isTurn, showTeam, tiles, emot
   const away = player.connected === false
   const shown = emote && EMOTES.find(e => e.id === emote.id)
   const img = <img src={face.src} alt="" draggable={false} />
+  const left = `${tiles} ${tiles === 1 ? 'tile' : 'tiles'} left`
 
   return (
     <div ref={rootRef} className={`seat ${seat} ${isTurn ? 'turn' : ''} ${away ? 'away' : ''}`} style={{ '--side': sideColor(player.team) }}>
       {onEmote ? (
-        <button className="seat-face" aria-label="Send a reaction" aria-expanded={open} onClick={() => setOpen(o => !o)}>
-          {img}<span className="seat-smile" aria-hidden="true">🙂</span>
+        <button className="seat-face" aria-label="Send a reaction" title="Send a reaction" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+          {img}<span className="seat-smile" aria-hidden="true">🙂<b>+</b></span>
         </button>
       ) : (
-        <div className="seat-face">
-          {img}<span className={`seat-count ${tiles === 1 ? 'last' : ''}`} aria-label={`${tiles} tiles left`}>{tiles}</span>
-        </div>
+        <div className="seat-face">{img}</div>
       )}
-      <div className="seat-name">{player.name}{showTeam && <i> T{player.team}</i>}{away && <small>away</small>}</div>
+      <div className="seat-name">
+        <span>{player.name}</span>
+        {tiles != null && (
+          <b className={`seat-count ${tiles === 1 ? 'last' : ''}`} role="img" aria-label={left} title={left}>
+            <span className="mini-tile" />{tiles}
+          </b>
+        )}
+        {away && <small>away</small>}
+      </div>
       {open && (
         <div className="emote-tray">
           {EMOTES.map(e => <button key={e.id} className="table-btn" aria-label={e.label} onClick={() => send(e.id)}>{e.icon}</button>)}
