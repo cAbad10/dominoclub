@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import Board from './Board'
 import Domino from './Domino'
 import Seat from './Seat'
+import Shuffle from './Shuffle'
 import SoundButton from './SoundButton'
 import ChatPanel from './ChatPanel'
 import { assignAvatars } from '../game/avatars'
@@ -70,7 +71,7 @@ function FirstTileZone({ active, onDrop, onClick }) {
 }
 
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
-export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote, speech, onChat }) {
+export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, shuffling, emotes, onEmote, speech, onChat }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
   const [ghostTile, setGhostTile] = useState(null)
   const [ghostPos, setGhostPos] = useState({x:0,y:0})
@@ -95,7 +96,9 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   const handCounts = game.handCounts || {}
   const myHandSafe = Array.isArray(myHand) ? myHand : []
   const myPlayer = players.find(p=>p.id===myId)
-  const isMyTurn = !game.roundOver && game.currentPlayerId === myId
+  // A tile on the table means the round is under way, whatever is still showing
+  const dealing = !!shuffling && chain.length === 0
+  const isMyTurn = !dealing && !game.roundOver && game.currentPlayerId === myId
   const {L, R} = getChainEnds(chain)
   const hasPlayable = myHandSafe.some(t=>canPlayTile(t,chain))
   const isFirst = chain.length === 0
@@ -163,6 +166,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
       : hasPlayable
         ? selectedIdx!==null ? 'Choose ← Left or Right →' : 'Drag to ← or → · or tap a tile'
         : ''
+    : dealing ? 'Shuffling the dominoes...'
     : game.roundOver ? 'Round over' : `Waiting for ${curName}...`
 
   return (
@@ -192,7 +196,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
         </div>
 
         <div style={{flexShrink:0,display:'flex',flexDirection:'column',alignItems:'flex-end',gap:2}}>
-          <div className={`g-turn ${isTeams?'':'singles'}`}>Turn: <strong>{curName}</strong></div>
+          <div className={`g-turn ${isTeams?'':'singles'}`}>Turn: <strong>{dealing?'—':curName}</strong></div>
           {scoreHistory?.length>0 && (
             <button
               onClick={()=>setShowHistory(h=>!h)}
@@ -232,17 +236,17 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
             lastTile={lastMove?.tile} lastSeat={lastSeat}
             ends={{L,R}} canL={canL} canR={canR}
             onDrop={handleDrop} onEndClick={handleEndChoice}
-            background={<FeltCanvas/>}
+            background={<><FeltCanvas/>{dealing && <Shuffle key={shuffling} seats={players.map(p=>seatOf(p.id))}/>}</>}
             seats={players.map(p=>(
               <Seat
                 key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
-                isTurn={!game.roundOver && p.id===game.currentPlayerId}
-                showTeam={isTeams} tiles={handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
+                isTurn={!dealing && !game.roundOver && p.id===game.currentPlayerId}
+                showTeam={isTeams} tiles={dealing?0:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
                 onEmote={p.id===myId?onEmote:null}
               />
             ))}
           >
-            {isFirst && (
+            {isFirst && !dealing && (
               <FirstTileZone
                 active={isMyTurn}
                 onDrop={tile=>handleDrop(tile,'left')}
@@ -298,7 +302,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
 
         {/* Dark tile shelf */}
         <div className="g-tile-tray">
-          <div className="g-tiles">
+          <div className={`g-tiles ${dealing?'waiting':''}`}>
             {myHandSafe.map((tile,idx)=>{
               if(!tile||!Array.isArray(tile)) return null
               const playable = isMyTurn&&(isFirst||canPlayTile(tile,chain))

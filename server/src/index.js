@@ -20,6 +20,7 @@ const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30_000;    // in a ga
 const LOBBY_GRACE_MS = Number(process.env.LOBBY_GRACE_MS) || 120_000; // in a lobby: then their seat is freed
 const EMPTY_ROOM_MS = Number(process.env.EMPTY_ROOM_MS) || 600_000;   // nobody connected: then the room closes
 const AUTO_MOVE_MS = 1500; // pause before each automatic move, so it can be seen
+const OPENING_MOVE_MS = 5000; // the first one waits for the shuffle to finish (client/src/game/shuffle.js)
 
 const app = express();
 const server = http.createServer(app);
@@ -389,7 +390,7 @@ function runAway(room, now) {
   const { game } = room;
   const current = game && !game.roundOver && room.players.find(p => p.id === game.currentPlayerId);
   if (current && !current.connected) {
-    const due = Math.max(dueAt(current), game.turnAt + AUTO_MOVE_MS);
+    const due = Math.max(dueAt(current), game.turnAt + (game.chain.length ? AUTO_MOVE_MS : OPENING_MOVE_MS));
     if (now >= due) {
       const move = pickAutoMove(game.hands[current.id], game.chain);
       const ref = { code: room.code, playerId: current.id };

@@ -1,4 +1,15 @@
-// The clack of a domino on a wooden table, made in code so there is no file to load.
+// Dominoes on a wooden table: a tile landing, and the pile being shuffled.
+
+import { DEAL_MS, SHUFFLE_MS } from './shuffle'
+import tile1 from '../assets/sounds/tile-1.mp3'
+import tile2 from '../assets/sounds/tile-2.mp3'
+import tile3 from '../assets/sounds/tile-3.mp3'
+import tile4 from '../assets/sounds/tile-4.mp3'
+import slamUrl from '../assets/sounds/slam.mp3'
+import shuffleUrl from '../assets/sounds/shuffle.mp3'
+
+const TILE_URLS = [tile1, tile2, tile3, tile4]
+const DEAL_TICKS = 10 // one for each tile in a hand
 
 const KEY = 'domino-muted'
 let ctx = null
@@ -9,6 +20,7 @@ let muted = (() => {
 export const isMuted = () => muted
 export function setMuted(on) {
   muted = on
+  if (on) silenceShuffle()
   try { window.localStorage.setItem(KEY, on ? '1' : '0') } catch (_) {}
 }
 
@@ -20,7 +32,10 @@ export function enableSound() {
   const unlock = () => {
     const Ctx = window.AudioContext || window.webkitAudioContext
     if (!Ctx) return
-    ctx ||= new Ctx()
+    if (!ctx) {
+      ctx = new Ctx()
+      loadSounds()
+    }
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
   // capture: also runs for taps a component stops from bubbling
@@ -28,49 +43,70 @@ export function enableSound() {
   return () => UNLOCK_EVENTS.forEach(e => window.removeEventListener(e, unlock, true))
 }
 
-function ring(ac, out, at, freq, level, decay) {
-  const osc = ac.createOscillator()
-  const gain = ac.createGain()
-  osc.frequency.setValueAtTime(freq, at)
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.85, at + decay)
-  gain.gain.setValueAtTime(level, at)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + decay)
-  osc.connect(gain).connect(out)
-  osc.start(at)
-  osc.stop(at + decay)
+// ── RECORDINGS ──
+// Fetched as the page opens, so the first tile isn't late, and decoded once sound is allowed
+const fetchSound = url => fetch(url).then(r => r.arrayBuffer()).catch(() => null)
+const files = { tiles: TILE_URLS.map(fetchSound), slam: fetchSound(slamUrl), shuffle: fetchSound(shuffleUrl) }
+const sounds = { tiles: [], slam: null, shuffle: null }
+
+async function decode(file) {
+  const data = await file
+  if (!data) return null
+  // The callback form also works on older iPhones
+  return new Promise(done => ctx.decodeAudioData(data, done, () => done(null)))
 }
 
-function hit(ac, out, at, level, pitch) {
-  // The sharp contact: a few milliseconds of bright noise
-  const length = Math.ceil(ac.sampleRate * 0.03)
-  const buffer = ac.createBuffer(1, length, ac.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 6
-  const noise = ac.createBufferSource()
-  noise.buffer = buffer
-  const filter = ac.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.frequency.value = 2600 * pitch
-  filter.Q.value = 0.8
-  const gain = ac.createGain()
-  gain.gain.value = level * 1.6
-  noise.connect(filter).connect(gain).connect(out)
-  noise.start(at)
-  // The tile ringing, then the table underneath it
-  ring(ac, out, at, 2150 * pitch, level * 0.3, 0.045)
-  ring(ac, out, at, 1240 * pitch, level * 0.28, 0.06)
-  ring(ac, out, at, 185 * pitch, level * 0.75, 0.11)
+async function loadSounds() {
+  sounds.tiles = (await Promise.all(files.tiles.map(decode))).filter(Boolean)
+  sounds.slam = await decode(files.slam)
+  sounds.shuffle = await decode(files.shuffle)
 }
 
-// Schedule one tile landing. Separate from playTileSound so it can be rendered offline.
-export function tileSound(ac, at, { slam = false } = {}) {
-  const pitch = 0.94 + Math.random() * 0.12 // no two tiles sound quite the same
-  const level = slam ? 0.4 : 0.28
-  hit(ac, ac.destination, at, level, pitch)
-  hit(ac, ac.destination, at + 0.055, level * 0.28, pitch * 1.08) // the other edge settling
+const ready = () => !muted && ctx?.state === 'running'
+
+function play(buffer, { delay = 0, level = 1, pitch = 1, out = ctx.destination } = {}) {
+  if (!buffer) return
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.playbackRate.value = pitch
+  const gain = ctx.createGain()
+  gain.gain.value = level
+  source.connect(gain).connect(out)
+  source.start(ctx.currentTime + delay)
+}
+
+// ── TILES ──
+let lastTile = -1
+function nextTile() {
+  // never the same recording twice in a row
+  const { length } = sounds.tiles
+  lastTile = (lastTile + 1 + Math.floor(Math.random() * Math.max(1, length - 1))) % (length || 1)
+  return sounds.tiles[lastTile]
 }
 
 export function playTileSound({ delay = 0, slam = false } = {}) {
-  if (muted || !ctx || ctx.state !== 'running') return
-  tileSound(ctx, ctx.currentTime + delay, { slam })
+  if (!ready()) return
+  play(slam ? sounds.slam : nextTile(), { delay, level: slam ? 0.9 : 0.65, pitch: 0.96 + Math.random() * 0.08 })
+}
+
+// ── SHUFFLE ──
+// Tiles washed around the table, then a tick for each round of the deal
+let shuffleOut = null
+function silenceShuffle() {
+  shuffleOut?.disconnect()
+  shuffleOut = null
+}
+
+// Returns a function that stops it
+export function playShuffleSound() {
+  silenceShuffle()
+  if (!ready()) return () => {}
+  const out = shuffleOut = ctx.createGain()
+  out.connect(ctx.destination)
+  play(sounds.shuffle, { level: 0.7, out })
+  for (let i = 0; i < DEAL_TICKS; i++) {
+    const delay = (SHUFFLE_MS + 100 + i * (DEAL_MS - 250) / DEAL_TICKS) / 1000
+    play(nextTile(), { delay, level: 0.16, pitch: 1.1 + Math.random() * 0.1, out })
+  }
+  return silenceShuffle
 }

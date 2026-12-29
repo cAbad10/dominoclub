@@ -261,6 +261,15 @@ html, body, #root {
   .board-tiles { transition: none; }
 }
 
+/* ── SHUFFLE ── face-down tiles, the same share of the table as real ones */
+.shuffle { position: absolute; inset: 0; container-type: size; }
+.shuffle-tile {
+  position: absolute; left: 50%; top: 50%; width: 5.8cqw; height: 10.8cqw; margin: -5.4cqw 0 0 -2.9cqw;
+  border-radius: 1cqw; background: linear-gradient(145deg, #fbf7ee, #e6dcc8);
+  border: 1px solid var(--bone2); box-shadow: 0 1px 1px #b9ad97, 0 3px 6px rgba(0,0,0,.4);
+  will-change: transform;
+}
+
 .end-zone {
   position: absolute;
   display: flex; align-items: center; justify-content: center;
@@ -542,6 +551,11 @@ button.seat-face { cursor: pointer; }
   -webkit-overflow-scrolling: touch;
   padding: 2px 4px;
 }
+/* Your hand rises into the tray as the shuffle ends */
+.g-tiles > * { animation: hand-in .35s ease-out; }
+.g-tiles.waiting > * { visibility: hidden; animation: none; }
+@keyframes hand-in { from { opacity: 0; translate: 0 -24px; } }
+@media (prefers-reduced-motion: reduce) { .g-tiles > * { animation: none; } }
 .g-tiles::-webkit-scrollbar { height: 3px; }
 .g-tiles::-webkit-scrollbar-thumb { background: var(--surf3); border-radius: 2px; }
 
