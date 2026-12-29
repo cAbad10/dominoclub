@@ -157,7 +157,7 @@ export function RoundModal({ mode, scores, result, capicu, blocked, isHost, onNe
 }
 
 // ── WIN MODAL ─────────────────────────────────────────────────────────────────
-export function WinModal({ mode, scores, winTeam, onPlayAgain, onHome, players, hands, scoreHistory, target }) {
+export function WinModal({ coins, mode, scores, winTeam, onPlayAgain, onHome, players, hands, scoreHistory, target }) {
   const sides = getSides({ mode, players })
   const winnerName = sides.find(s => s.id === winTeam)?.name
   return (
@@ -166,6 +166,9 @@ export function WinModal({ mode, scores, winTeam, onPlayAgain, onHome, players, 
         <div style={{ fontSize: '2rem', marginBottom: '.2rem' }}>🏆</div>
         <div className="mt">{winnerName} {winnerName === 'You' ? 'Win' : 'Wins'}!</div>
         <div className="ms">Game complete · first to {target} pts</div>
+        {coins && !coins.signedIn && <div className="earned guest">Sign in from the home screen to earn coins in your next game</div>}
+        {coins?.signedIn && coins.earned > 0 && <div className="earned">+{coins.earned} coins</div>}
+        {coins?.signedIn && coins.earned === 0 && <div className="earned guest">You've reached today's coin limit</div>}
 
         {/* Final score bars */}
         <ScoreBar sides={sides} scores={scores} target={target} />

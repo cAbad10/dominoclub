@@ -1,12 +1,14 @@
 import React from 'react'
+import AccountPanel from './AccountPanel'
 
-export default function HomeScreen({ onCreate, onJoin, onDemo, savedCode, onRejoin }) {
+export default function HomeScreen({ onCreate, onJoin, onDemo, savedCode, onRejoin, account }) {
   return (
     <div className="screen">
       <div style={{ textAlign: 'center' }}>
         <div className="logo">DOMI<em>NÓ</em></div>
         <div className="sub">Cuban Rules · Real-time Multiplayer</div>
       </div>
+      <AccountPanel account={account} />
       {savedCode && (
         <button className="btn bp" style={{ maxWidth: 380, margin: '0 0 1rem' }} onClick={onRejoin}>
           Rejoin your game ({savedCode})

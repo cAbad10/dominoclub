@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useSocket } from './hooks/useSocket'
+import { useAccount } from './hooks/useAccount'
 import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
+import WelcomeScreen from './components/WelcomeScreen'
 import { RoundModal, WinModal } from './components/Modals'
+import { enableSound } from './game/sound'
+import { EMOTE_SHOW_MS } from './game/emotes'
 import { canPlayTile, getChainEnds, isCapicu, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
 import { MODES, assignSides, newScores, scoreRound } from './game/scoring'
@@ -98,6 +102,7 @@ function useToast() {
 export default function App() {
   const { emit, on, connected } = useSocket()
   const { toast, show: showToast } = useToast()
+  const account = useAccount({ connected, emit, on, onError: showToast })
 
   const [screen, setScreen] = useState(() => readInviteCode() ? 'join' : 'home')
   const [room, setRoom] = useState(null)
@@ -110,6 +115,7 @@ export default function App() {
   const [joinForm, setJoinForm] = useState(() => ({ name: '', code: readInviteCode() }))
   const [demoForm, setDemoForm] = useState({ mode: 'teams', target: 100, level: 'medium' })
   const [scoreHistory, setScoreHistory] = useState([])
+  const [emotes, setEmotes] = useState({}) // playerId -> { id, key }, while showing
 
   // refs so bot callbacks always see latest state without stale closures
   const roomRef = useRef(null)
@@ -128,6 +134,31 @@ export default function App() {
     setRoom(r)
   }
 
+  useEffect(enableSound, [])
+
+  // ── EMOTES ───────────────────────────────────────────────────────────────────
+  function showEmote(playerId, id) {
+    const key = `${id}-${Date.now()}`
+    setEmotes(all => ({ ...all, [playerId]: { id, key } }))
+    setTimeout(() => setEmotes(all => {
+      if (all[playerId]?.key !== key) return all
+      const { [playerId]: _gone, ...rest } = all
+      return rest
+    }), EMOTE_SHOW_MS)
+  }
+
+  function handleEmote(id) {
+    if (isDemo) showEmote('you', id)
+    else emit('game:emote', { emote: id }) // shown when the server sends it to the table
+  }
+
+  // Resolves to whether it was sent, so the box can keep a message that wasn't
+  async function handleChat(message) {
+    const res = await emit('lobby:chat', { message })
+    if (!res?.ok) showToast(res?.error || "Couldn't send that")
+    return !!res?.ok
+  }
+
   // ── SOCKET LISTENERS ────────────────────────────────────────────────────────
   useEffect(() => {
     const offs = [
@@ -138,6 +169,7 @@ export default function App() {
         clearTimeout(resultTimer.current)
         syncRoom(r); setScreen('game')
         setRoundResult(null); setGameResult(null)
+        account.clearEarned()
       }),
       on('game:stateUpdate', r => {
         setMyHand(r.game?.hands?.[myIdRef.current] || [])
@@ -166,6 +198,7 @@ export default function App() {
         showToast(away ? `${playerName} lost connection` : `${playerName} left`)
         if (r) setRoom(p => (p ? { ...p, ...r } : p))
       }),
+      on('game:emote', ({ playerId, emote }) => showEmote(playerId, emote)),
       on('player:rejoined', ({ playerId, playerName, room: r }) => {
         if (playerId !== myIdRef.current) showToast(`${playerName} is back`)
         if (r) setRoom(p => (p ? { ...p, ...r } : p))
@@ -179,6 +212,18 @@ export default function App() {
     return () => offs.forEach(f => f?.())
   }, [on])
 
+  // Keep the name fields on the saved name, without replacing anything typed
+  const prefilledName = useRef('')
+  useEffect(() => {
+    const name = account.profile?.name
+    if (!name) return
+    const old = prefilledName.current
+    prefilledName.current = name
+    const fill = f => (f.name && f.name !== old ? f : { ...f, name })
+    setCreateForm(fill)
+    setJoinForm(fill)
+  }, [account.profile?.name])
+
   // ── RESET ────────────────────────────────────────────────────────────────────
   function reset() {
     clearTimeout(botTimer.current)
@@ -187,7 +232,7 @@ export default function App() {
     roomRef.current = null
     setScreen('home'); setRoom(null); setMyId(null)
     setMyHand([]); setRoundResult(null); setGameResult(null)
-    setIsDemo(false); setScoreHistory([])
+    setIsDemo(false); setScoreHistory([]); setEmotes({})
   }
 
   // ── RECONNECT ────────────────────────────────────────────────────────────────
@@ -267,7 +312,7 @@ export default function App() {
       hostId: 'you', phase: 'playing',
       players, chat: [],
       game: {
-        hands, chain: [],
+        hands, chain: [], log: [],
         currentPlayerId: firstId,
         starterId: firstId,
         scores: newScores(players),
@@ -313,6 +358,7 @@ export default function App() {
     game.consecutivePasses = 0
     game.handCounts[pid] = hand.length
     game.lastMove = { type: 'play', playerId: pid, tile, side }
+    game.log = [...game.log, game.lastMove]
     game.roundOver = hand.length === 0
 
     return { ...currentRoom, game }
@@ -322,6 +368,7 @@ export default function App() {
     const game = cloneGame(currentRoom.game)
     game.consecutivePasses = (game.consecutivePasses || 0) + 1
     game.lastMove = { type: 'pass', playerId: pid }
+    game.log = [...game.log, game.lastMove]
     // A pass tells the table this player has neither open number
     const { L, R } = getChainEnds(game.chain)
     game.voids = { ...game.voids, [pid]: [...new Set([...(game.voids?.[pid] || []), L, R])] }
@@ -494,7 +541,7 @@ export default function App() {
     const newRoom = {
       ...prev,
       game: {
-        hands, chain: [],
+        hands, chain: [], log: [],
         currentPlayerId: firstId,
         starterId: firstId,
         scores: prev.game.scores,
@@ -512,9 +559,13 @@ export default function App() {
     }
   }
 
+  // Never covers a lobby or game already under way
+  const welcome = account.needsChoice && screen !== 'lobby' && screen !== 'game'
+
   // ── RENDER ────────────────────────────────────────────────────────────────────
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
+
 
       {!connected && !isDemo && (
         <div style={{
@@ -526,17 +577,22 @@ export default function App() {
 
       {toast && <div className="ntf show">{toast}</div>}
 
-      {screen === 'home' && (
+      {welcome && (
+        <WelcomeScreen account={account} inviteCode={readInviteCode()} onGuest={account.continueAsGuest} />
+      )}
+
+      {!welcome && screen === 'home' && (
         <HomeScreen
           onCreate={() => setScreen('create')}
           onJoin={() => setScreen('join')}
           onDemo={() => setScreen('demoSetup')}
           savedCode={savedSeat()?.code}
           onRejoin={() => rejoin(savedSeat())}
+          account={account}
         />
       )}
 
-      {screen === 'demoSetup' && (
+      {!welcome && screen === 'demoSetup' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
           <div className="fp">
@@ -586,7 +642,7 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'create' && (
+      {!welcome && screen === 'create' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
           <div className="fp">
@@ -619,7 +675,7 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'join' && (
+      {!welcome && screen === 'join' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
           <div className="fp">
@@ -661,6 +717,8 @@ export default function App() {
             onPass={handlePass}
             onLeave={isDemo ? reset : leaveOnline}
             scoreHistory={scoreHistory}
+            emotes={emotes} onEmote={handleEmote}
+            onChat={isDemo ? null : handleChat}
           />
           {roundResult && (
             <RoundModal
@@ -678,6 +736,7 @@ export default function App() {
           {gameResult && (
             <WinModal
               scores={gameResult.scores} winTeam={gameResult.winTeam}
+              coins={isDemo || !account.enabled ? null : { signedIn: !!account.profile, earned: account.earned }}
               mode={room.mode}
               onPlayAgain={isDemo ? () => startDemo(demoForm) : () => emit('game:start', {})}
               onHome={isDemo ? reset : leaveOnline}

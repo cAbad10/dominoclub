@@ -1,10 +1,12 @@
 import React, { useState } from 'react'
 import { shareInvite } from '../game/invite'
+import { assignAvatars } from '../game/avatars'
 import { MODES, modeLabel, sideColor } from '../game/scoring'
 
 export default function LobbyScreen({ room, myId, onReady, onSetMode, onSetTeam, onStartGame, onChat, onLeave, onToast }) {
   const [chatInput, setChatInput] = useState('')
   const me = room.players.find(p => p.id === myId)
+  const faces = assignAvatars(room.players)
   const isHost = room.hostId === myId
   const isTeams = room.mode !== 'ffa'
   const minPlayers = isTeams ? 4 : 2
@@ -44,6 +46,7 @@ export default function LobbyScreen({ room, myId, onReady, onSetMode, onSetTeam,
               <div className="pg">
                 {room.players.map((p, i) => (
                   <div key={p.id} className="ps" style={{ borderStyle: 'solid', borderColor: sideColor(isTeams ? p.team : i + 1) }}>
+                    <img className="ps-face" src={faces[p.id].src} alt="" />
                     <div className="pn">
                       {p.name}
                       {p.id === myId && <span style={{ fontSize: '.6rem', color: 'var(--tx2)' }}> (you)</span>}

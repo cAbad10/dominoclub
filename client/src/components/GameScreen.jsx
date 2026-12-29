@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Board from './Board'
 import Domino from './Domino'
+import Seat from './Seat'
+import SoundButton from './SoundButton'
+import ChatPanel from './ChatPanel'
+import { assignAvatars } from '../game/avatars'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
 import { getSides, sideColor } from '../game/scoring'
 
@@ -32,52 +36,6 @@ function FeltCanvas() {
     return () => ro.disconnect()
   }, [])
   return <canvas ref={ref} style={{position:'absolute',inset:0,width:'100%',height:'100%'}} />
-}
-
-// ── OPPONENT CARD ─────────────────────────────────────────────────────────────
-function OppCard({ player, showTeam, isActive, handCount, vertical=false }) {
-  if (!player) return null
-  const tc = sideColor(player.team)
-  const count = handCount||0
-  const danger = count===1
-  const away = player.connected===false
-  const awayTag = away && <div style={{fontSize:'.54rem',fontFamily:'var(--mono)',color:'var(--red)'}}>away</div>
-  const show = Math.min(count, vertical?6:9)
-
-  if (vertical) {
-    return (
-      <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:4,padding:'4px 2px'}}>
-        <div style={{width:7,height:7,borderRadius:'50%',background:isActive?'var(--green)':'var(--surf3)',boxShadow:isActive?'0 0 6px var(--green)':'none'}}/>
-        <div style={{fontSize:'.6rem',fontWeight:700,fontFamily:'var(--mono)',color:tc,writingMode:'vertical-rl',textOrientation:'mixed',maxHeight:60,overflow:'hidden',whiteSpace:'nowrap'}}>
-          {player.name}
-        </div>
-        {awayTag}
-        <div style={{display:'flex',flexDirection:'column',gap:2,alignItems:'center'}}>
-          {Array.from({length:show}).map((_,i)=>(
-            <div key={i} style={{width:9,height:15,borderRadius:2,background:danger?'#5a1a1a':'var(--surf3)',border:`1px solid ${danger?'var(--red)':'var(--br2)'}`}}/>
-          ))}
-          {count>show && <div style={{fontSize:'.46rem',color:'var(--tx3)',fontFamily:'var(--mono)'}}>+{count-show}</div>}
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div style={{display:'flex',flexDirection:'column',alignItems:'center',gap:4,padding:'4px 8px'}}>
-      <div style={{display:'flex',alignItems:'center',gap:5}}>
-        <div style={{width:7,height:7,borderRadius:'50%',background:isActive?'var(--green)':'var(--surf3)',boxShadow:isActive?'0 0 6px var(--green)':'none',flexShrink:0}}/>
-        <div style={{fontSize:'.7rem',fontWeight:700,fontFamily:'var(--mono)',color:tc,whiteSpace:'nowrap'}}>{player.name}</div>
-        {awayTag}
-        {showTeam && <div style={{fontSize:'.6rem',fontFamily:'var(--mono)',color:tc,opacity:.6}}>T{player.team}</div>}
-      </div>
-      <div style={{display:'flex',gap:2,justifyContent:'center'}}>
-        {Array.from({length:show}).map((_,i)=>(
-          <div key={i} style={{width:15,height:9,borderRadius:2,background:danger?'#5a1a1a':'var(--surf3)',border:`1px solid ${danger?'var(--red)':'var(--br2)'}`}}/>
-        ))}
-        {count>show && <div style={{fontSize:'.48rem',color:'var(--tx3)',fontFamily:'var(--mono)'}}>+{count-show}</div>}
-      </div>
-    </div>
-  )
 }
 
 // ── FIRST TILE DROP ZONE ──────────────────────────────────────────────────────
@@ -112,7 +70,7 @@ function FirstTileZone({ active, onDrop, onClick }) {
 }
 
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
-export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory }) {
+export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote, onChat }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
   const [ghostTile, setGhostTile] = useState(null)
   const [ghostPos, setGhostPos] = useState({x:0,y:0})
@@ -155,10 +113,9 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   // Last move, shown to everyone: who played (or passed) and what
   const lastMove = game.lastMove || null
   const lastPlayer = lastMove && players.find(p=>p.id===lastMove.playerId)
-  const lastSeat = lastMove && (
-    lastMove.playerId===myId ? 'bottom'
-    : lastMove.playerId===leftP?.id ? 'left'
-    : lastMove.playerId===topP?.id ? 'top' : 'right')
+  const seatOf = id => id===myId ? 'bottom' : id===leftP?.id ? 'left' : id===topP?.id ? 'top' : 'right'
+  const lastSeat = lastMove && seatOf(lastMove.playerId)
+  const faces = assignAvatars(players)
   const showEndBtns = isMyTurn && selectedIdx!==null && !isFirst
   const curName = players.find(p=>p.id===game.currentPlayerId)?.name||'—'
   const lastRound = scoreHistory?.length ? scoreHistory[scoreHistory.length-1] : null
@@ -264,29 +221,25 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
         </div>
       )}
 
-      {/* ── OPPONENT ACROSS (top strip) — all opponents on narrow screens ── */}
-      <div className="g-opps">
-        <div className="g-opp-narrow"><OppCard showTeam={isTeams} player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0}/></div>
-        <OppCard showTeam={isTeams} player={topP} isActive={topP?.id===game.currentPlayerId} handCount={handCounts[topP?.id]??0} vertical={false}/>
-        <div className="g-opp-narrow"><OppCard showTeam={isTeams} player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0}/></div>
-      </div>
-
       {/* ── MIDDLE ROW ── */}
       <div className="g-mid">
-
-        {/* Left player */}
-        <div className="g-side g-side-l">
-          <OppCard showTeam={isTeams} player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0} vertical/>
-        </div>
 
         {/* Table */}
         <div className="g-table">
           <Board
-            chain={chain}
+            chain={chain} roundOver={!!game.roundOver}
             lastTile={lastMove?.tile} lastSeat={lastSeat}
             ends={{L,R}} canL={canL} canR={canR}
             onDrop={handleDrop} onEndClick={handleEndChoice}
             background={<FeltCanvas/>}
+            seats={players.map(p=>(
+              <Seat
+                key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
+                isTurn={!game.roundOver && p.id===game.currentPlayerId}
+                showTeam={isTeams} tiles={handCounts[p.id]??0} emote={emotes?.[p.id]}
+                onEmote={p.id===myId?onEmote:null}
+              />
+            ))}
           >
             {isFirst && (
               <FirstTileZone
@@ -300,11 +253,8 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
               />
             )}
           </Board>
-        </div>
-
-        {/* Right player */}
-        <div className="g-side g-side-r">
-          <OppCard showTeam={isTeams} player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0} vertical/>
+          <SoundButton/>
+          <ChatPanel chat={room.chat} log={game.log} players={players} myId={myId} onSend={onChat}/>
         </div>
       </div>
 

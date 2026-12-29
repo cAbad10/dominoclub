@@ -1,0 +1,112 @@
+import React, { useEffect, useRef, useState } from 'react'
+import Domino from './Domino'
+import { sideColor } from '../game/scoring'
+
+const PREVIEW_MS = 4000
+
+function PlayRow({ player, isMe, move, number }) {
+  return (
+    <div className="play-row">
+      {number && <span className="play-num">{number}</span>}
+      <span className="play-who" style={{ color: sideColor(player?.team) }}>{isMe ? 'You' : player?.name || 'Player'}</span>
+      {!move ? <span className="play-none">Not yet</span>
+        : move.type === 'pass' ? <span className="play-none">Passed</span>
+        : <Domino tile={move.tile} size="mini" horizontal onBoard />}
+    </div>
+  )
+}
+
+// Everyone's latest play, then the whole round, newest first
+function Plays({ players, myId, log }) {
+  const lastOf = id => log.findLast(m => m.playerId === id)
+  return (
+    <div className="chat-body">
+      <div className="chat-head">Last play</div>
+      {players.map(p => <PlayRow key={p.id} player={p} isMe={p.id === myId} move={lastOf(p.id)} />)}
+      <div className="chat-head">This round</div>
+      {!log.length && <div className="chat-empty">No tiles played yet</div>}
+      {log.map((move, i) => (
+        <PlayRow key={i} number={i + 1} move={move} isMe={move.playerId === myId} player={players.find(p => p.id === move.playerId)} />
+      )).reverse()}
+    </div>
+  )
+}
+
+function Messages({ chat, players, myId, onSend }) {
+  const [text, setText] = useState('')
+  const bodyRef = useRef(null)
+  useEffect(() => { bodyRef.current.scrollTop = bodyRef.current.scrollHeight }, [chat.length])
+
+  async function submit(e) {
+    e.preventDefault()
+    const message = text.trim()
+    if (message && await onSend(message)) setText(t => (t.trim() === message ? '' : t))
+  }
+
+  return (
+    <>
+      <div className="chat-body" ref={bodyRef} role="log">
+        {!chat.some(m => !m.system) && <div className="chat-empty">Say hello to the table</div>}
+        {chat.filter(m => !m.system).map((m, i) => (
+          <div key={i} className="chat-msg">
+            <b style={{ color: sideColor(players.find(p => p.id === m.playerId)?.team) }}>{m.playerId === myId ? 'You' : m.from}</b> {m.text}
+          </div>
+        ))}
+      </div>
+      <form className="chat-form" onSubmit={submit}>
+        <input className="fi" aria-label="Message" placeholder="Message the table" maxLength={200} value={text} onChange={e => setText(e.target.value)} />
+        <button className="btn bp bsm" type="submit" disabled={!text.trim()}>Send</button>
+      </form>
+    </>
+  )
+}
+
+// Bubble in the corner of the table. Opens the chat and the list of plays.
+// Bot games have nobody to talk to (no onSend), so they only get the plays.
+export default function ChatPanel({ chat = [], log = [], players, myId, onSend }) {
+  const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState(onSend ? 'chat' : 'plays')
+  const [preview, setPreview] = useState(null)
+  const newest = chat.findLast(m => m.ts) // notices like "Ana joined" have no time
+  const reading = open && tab === 'chat'
+
+  // Messages newer than this are unread
+  const [readTs, setReadTs] = useState(newest?.ts || 0)
+  const unread = chat.filter(m => m.ts > readTs && m.playerId !== myId).length
+  useEffect(() => { if (reading && newest?.ts) setReadTs(newest.ts) }, [reading, newest?.ts])
+
+  // With the chat closed, show a new message briefly beside the bubble
+  const seenTs = useRef(newest?.ts || 0)
+  useEffect(() => {
+    if (!newest?.ts || newest.ts <= seenTs.current) return
+    seenTs.current = newest.ts
+    if (reading || newest.playerId === myId) return
+    setPreview(newest)
+    const t = setTimeout(() => setPreview(null), PREVIEW_MS)
+    return () => clearTimeout(t)
+  }, [newest?.ts])
+
+  const label = onSend ? 'Chat and plays' : 'Plays'
+  return (
+    <>
+      {open && (
+        <section className="chat-panel" aria-label={label}>
+          <div className="chat-tabs">
+            {onSend && <button className={`pill ${tab === 'chat' ? 'on' : ''}`} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat{unread > 0 && ` (${unread})`}</button>}
+            <button className={`pill ${tab === 'plays' ? 'on' : ''}`} aria-pressed={tab === 'plays'} onClick={() => setTab('plays')}>Plays</button>
+            <button className="chat-close" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
+          </div>
+          {tab === 'chat'
+            ? <Messages chat={chat} players={players} myId={myId} onSend={onSend} />
+            : <Plays players={players} myId={myId} log={log} />}
+        </section>
+      )}
+      {!open && preview && <button className="chat-preview" onClick={() => { setTab('chat'); setOpen(true); setPreview(null) }}><b>{preview.from}</b> {preview.text}</button>}
+      {!open && (
+        <button className="table-btn chat-btn" aria-label={unread ? `${label}, ${unread} new` : label} onClick={() => { if (unread) setTab('chat'); setOpen(true); setPreview(null) }}>
+          💬{unread > 0 && <span className="chat-unread">{unread > 9 ? '9+' : unread}</span>}
+        </button>
+      )}
+    </>
+  )
+}
