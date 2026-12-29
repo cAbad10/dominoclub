@@ -13,7 +13,9 @@ export function setMuted(on) {
 }
 
 // Browsers only allow sound after a tap, and phones pause it again when locked,
-// so every tap makes sure it is running
+// so every tap makes sure it is running. On touch screens the permission comes
+// when the finger lifts, not when it lands: pointerdown alone is only enough for a mouse.
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']
 export function enableSound() {
   const unlock = () => {
     const Ctx = window.AudioContext || window.webkitAudioContext
@@ -21,12 +23,9 @@ export function enableSound() {
     ctx ||= new Ctx()
     if (ctx.state !== 'running') ctx.resume().catch(() => {})
   }
-  window.addEventListener('pointerdown', unlock)
-  window.addEventListener('keydown', unlock)
-  return () => {
-    window.removeEventListener('pointerdown', unlock)
-    window.removeEventListener('keydown', unlock)
-  }
+  // capture: also runs for taps a component stops from bubbling
+  UNLOCK_EVENTS.forEach(e => window.addEventListener(e, unlock, true))
+  return () => UNLOCK_EVENTS.forEach(e => window.removeEventListener(e, unlock, true))
 }
 
 function ring(ac, out, at, freq, level, decay) {

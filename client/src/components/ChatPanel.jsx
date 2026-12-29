@@ -32,6 +32,15 @@ function Plays({ players, myId, log }) {
   )
 }
 
+// Bot games: say where chatting works instead of leaving it out
+function NobodyToChat() {
+  return (
+    <div className="chat-body chat-empty">
+      You're playing bots, so there's nobody to chat with here. Create a room and invite friends to chat at the table.
+    </div>
+  )
+}
+
 function Messages({ chat, players, myId, onSend }) {
   const [text, setText] = useState('')
   const bodyRef = useRef(null)
@@ -62,7 +71,7 @@ function Messages({ chat, players, myId, onSend }) {
 }
 
 // Bubble in the corner of the table. Opens the chat and the list of plays.
-// Bot games have nobody to talk to (no onSend), so they only get the plays.
+// Bot games have nobody to talk to (no onSend), so they open on the plays.
 export default function ChatPanel({ chat = [], log = [], players, myId, onSend, open, setOpen }) {
   const [tab, setTab] = useState(onSend ? 'chat' : 'plays')
   const newest = chat.findLast(m => m.ts) // notices like "Ana joined" have no time
@@ -96,21 +105,21 @@ export default function ChatPanel({ chat = [], log = [], players, myId, onSend, 
     window.addEventListener('pointercancel', stop)
   }
 
-  const label = onSend ? 'Chat and plays' : 'Plays'
+  const label = 'Chat and plays'
   return (
     <>
       {open && (
         <section className="chat-panel" aria-label={label}>
           <div className="chat-tabs" onPointerDown={startSwipe}>
-            {onSend && <button className={`pill ${tab === 'chat' ? 'on' : ''}`} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat{unread > 0 && ` (${unread})`}</button>}
+            <button className={`pill ${tab === 'chat' ? 'on' : ''}`} aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat{unread > 0 && ` (${unread})`}</button>
             <button className={`pill ${tab === 'plays' ? 'on' : ''}`} aria-pressed={tab === 'plays'} onClick={() => setTab('plays')}>Plays</button>
             <button className="chat-close" aria-label="Close" onClick={() => setOpen(false)}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
             </button>
           </div>
-          {tab === 'chat'
-            ? <Messages chat={chat} players={players} myId={myId} onSend={onSend} />
-            : <Plays players={players} myId={myId} log={log} />}
+          {tab === 'plays' ? <Plays players={players} myId={myId} log={log} />
+            : onSend ? <Messages chat={chat} players={players} myId={myId} onSend={onSend} />
+            : <NobodyToChat />}
         </section>
       )}
       {!open && (
