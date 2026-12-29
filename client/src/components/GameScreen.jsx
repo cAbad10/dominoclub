@@ -40,6 +40,8 @@ function OppCard({ player, showTeam, isActive, handCount, vertical=false }) {
   const tc = sideColor(player.team)
   const count = handCount||0
   const danger = count===1
+  const away = player.connected===false
+  const awayTag = away && <div style={{fontSize:'.54rem',fontFamily:'var(--mono)',color:'var(--red)'}}>away</div>
   const show = Math.min(count, vertical?6:9)
 
   if (vertical) {
@@ -49,6 +51,7 @@ function OppCard({ player, showTeam, isActive, handCount, vertical=false }) {
         <div style={{fontSize:'.6rem',fontWeight:700,fontFamily:'var(--mono)',color:tc,writingMode:'vertical-rl',textOrientation:'mixed',maxHeight:60,overflow:'hidden',whiteSpace:'nowrap'}}>
           {player.name}
         </div>
+        {awayTag}
         <div style={{display:'flex',flexDirection:'column',gap:2,alignItems:'center'}}>
           {Array.from({length:show}).map((_,i)=>(
             <div key={i} style={{width:9,height:15,borderRadius:2,background:danger?'#5a1a1a':'var(--surf3)',border:`1px solid ${danger?'var(--red)':'var(--br2)'}`}}/>
@@ -64,6 +67,7 @@ function OppCard({ player, showTeam, isActive, handCount, vertical=false }) {
       <div style={{display:'flex',alignItems:'center',gap:5}}>
         <div style={{width:7,height:7,borderRadius:'50%',background:isActive?'var(--green)':'var(--surf3)',boxShadow:isActive?'0 0 6px var(--green)':'none',flexShrink:0}}/>
         <div style={{fontSize:'.7rem',fontWeight:700,fontFamily:'var(--mono)',color:tc,whiteSpace:'nowrap'}}>{player.name}</div>
+        {awayTag}
         {showTeam && <div style={{fontSize:'.6rem',fontFamily:'var(--mono)',color:tc,opacity:.6}}>T{player.team}</div>}
       </div>
       <div style={{display:'flex',gap:2,justifyContent:'center'}}>

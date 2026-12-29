@@ -1,12 +1,17 @@
 import React from 'react'
 
-export default function HomeScreen({ onCreate, onJoin, onDemo }) {
+export default function HomeScreen({ onCreate, onJoin, onDemo, savedCode, onRejoin }) {
   return (
     <div className="screen">
       <div style={{ textAlign: 'center' }}>
         <div className="logo">DOMI<em>NÓ</em></div>
         <div className="sub">Cuban Rules · Real-time Multiplayer</div>
       </div>
+      {savedCode && (
+        <button className="btn bp" style={{ maxWidth: 380, margin: '0 0 1rem' }} onClick={onRejoin}>
+          Rejoin your game ({savedCode})
+        </button>
+      )}
       <div className="home-grid">
         <div className="hcard" onClick={onCreate}>
           <div className="hci">🎯</div>
