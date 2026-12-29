@@ -1,10 +1,7 @@
-import React, { useState } from 'react'
-import { THEMES, applyTheme, readTheme } from '../theme'
+import React from 'react'
 import AccountPanel from './AccountPanel'
 
 export default function HomeScreen({ onCreate, onJoin, onDemo, savedCode, onRejoin, account }) {
-  const [theme, setTheme] = useState(readTheme)
-
   return (
     <div className="screen">
       <div style={{ textAlign: 'center' }}>
@@ -32,14 +29,6 @@ export default function HomeScreen({ onCreate, onJoin, onDemo, savedCode, onRejo
       <button className="btn bs" style={{ maxWidth: 190, marginTop: '1rem' }} onClick={onDemo}>
         ▶ Play vs Bots
       </button>
-      <div className="look">
-        Look
-        <div className="pills">
-          {THEMES.map(t => (
-            <button key={t.id} className={'pill ' + (theme === t.id ? 'on' : '')} aria-pressed={theme === t.id} onClick={() => { applyTheme(t.id); setTheme(t.id) }}>{t.label}</button>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

@@ -30,13 +30,13 @@ function EndZone({ side, slot, value, active, onDrop, onClick }) {
 }
 
 // ── SQUARE TABLE ──────────────────────────────────────────────────────────────
-export default function Board({ chain, roundOver, lastTile, lastSeat, ends, canL, canR, onDrop, onEndClick, background, children }) {
+export default function Board({ chain, roundOver, lastTile, lastSeat, ends, canL, canR, onDrop, onEndClick, background, seats, children }) {
   const wrapRef = useRef(null)
   const [size, setSize] = useState(0)
 
   useLayoutEffect(() => {
     const el = wrapRef.current
-    const measure = () => setSize(Math.max(0, Math.min(el.clientWidth, el.clientHeight) - 12))
+    const measure = () => setSize(Math.max(0, Math.min(el.clientWidth, el.clientHeight)))
     measure()
     const ro = new ResizeObserver(measure)
     ro.observe(el)
@@ -54,12 +54,14 @@ export default function Board({ chain, roundOver, lastTile, lastSeat, ends, canL
   }, [chain.length])
 
   const { items, slots, view } = layoutChain(chain)
-  // the frame is drawn inside the square, so keep the tiles clear of it
-  const scale = Math.max(0, size - 16) / view.span
+  // Keep the tiles clear of the frame, and on phones of the players at each side
+  const margin = window.innerWidth <= 520 ? 32 : 18
+  const scale = Math.max(0, size - margin * 2) / view.span
   const [fx, fy] = SEAT_OFFSET[lastSeat] || [0, 0]
 
   return (
     <div className="board-wrap" ref={wrapRef}>
+      <div className="board-box">
       <div className="board" style={{ width: size, height: size }}>
         {background}
         {children && <div className="board-center">{children}</div>}
@@ -87,6 +89,8 @@ export default function Board({ chain, roundOver, lastTile, lastSeat, ends, canL
             )
           })}
         </div>
+      </div>
+      {seats}
       </div>
     </div>
   )

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useSocket } from './hooks/useSocket'
 import { useAccount } from './hooks/useAccount'
-import Scenery from './components/Scenery'
 import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
@@ -558,7 +557,6 @@ export default function App() {
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
 
-      {screen !== 'game' && <Scenery />}
 
       {!connected && !isDemo && (
         <div style={{
