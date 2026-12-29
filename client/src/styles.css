@@ -232,8 +232,10 @@ html, body, #root {
 .g-side-r { border-left: 1px solid var(--br); }
 
 /* Hide sides on narrow screens — opponents shown in top strip instead */
+.g-opp-narrow { display: none; }
 @media (max-width: 520px) {
   .g-side { display: none; }
+  .g-opp-narrow { display: block; }
 }
 
 /* The green felt table */
@@ -243,6 +245,48 @@ html, body, #root {
   overflow: hidden;
   min-width: 0;
 }
+
+/* Square table, centred in the space available */
+.board-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.board {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 8px solid #5a3a22;
+  border-radius: 14px;
+  box-shadow: 0 0 0 1px #2e1c0f, 0 8px 28px rgba(0,0,0,.55);
+}
+.board-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1; }
+
+/* Zero-size origin at the table's centre; tiles are placed around it */
+.board-tiles { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-origin: 0 0; transition: transform .4s ease; }
+.board-tile { position: absolute; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,.4); transition: box-shadow .3s; }
+.board-tile.last {
+  z-index: 2;
+  box-shadow: 0 0 0 3px var(--gold), 0 0 16px rgba(212,168,67,.6);
+  animation: tile-in .5s cubic-bezier(.2,.8,.3,1);
+}
+@keyframes tile-in {
+  from { transform: translate(var(--fx), var(--fy)) scale(1.3); opacity: 0; }
+  40% { opacity: 1; }
+  to { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-tile.last { animation: none; }
+  .board-tiles { transition: none; }
+}
+
+.end-zone {
+  position: absolute;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed rgba(255,255,255,.18);
+  border-radius: 6px;
+  font: 700 17px var(--mono);
+  color: rgba(255,255,255,.45);
+  transition: border-color .15s, background .15s;
+}
+.end-zone.on { border-color: var(--green); background: rgba(76,175,125,.12); color: var(--green); cursor: pointer; animation: dp 1.2s infinite; }
+.end-zone.over { border-color: var(--gold); background: rgba(212,168,67,.2); color: var(--gold); animation: none; }
 
 /* ── HAND TRAY ── */
 .g-hand {
@@ -266,6 +310,7 @@ html, body, #root {
 }
 .g-hand-info { display: flex; flex-direction: column; gap: 1px; }
 .hlbl { font-size: .64rem; text-transform: uppercase; letter-spacing: .08em; font-family: var(--mono); color: var(--tx2); }
+.g-last { display: flex; align-items: center; gap: .45rem; min-height: 25px; font-size: .68rem; font-family: var(--mono); color: var(--tx2); white-space: nowrap; }
 .hhin { font-size: .58rem; color: var(--tx3); font-family: var(--mono); }
 
 /* Floating action buttons — Paso style, centered ABOVE the hand tray */
@@ -332,7 +377,7 @@ html, body, #root {
   display: flex;
   gap: 6px;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   flex-wrap: nowrap;
   overflow-x: auto;
   min-height: 70px;
