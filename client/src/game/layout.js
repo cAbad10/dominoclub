@@ -13,6 +13,7 @@ const GAP = 3
 const ROW_HALF = 230 // how far from centre a line may run before it turns
 const BOARD_SPAN = 560 // table side, in layout units
 const VIEW_PAD = 10
+const SIDE_LIMIT = BOARD_SPAN / 2 - VIEW_PAD
 
 const isDouble = e => e.tile[0] === e.tile[1]
 
@@ -26,7 +27,19 @@ function box(cx, cy, horizontal) {
 // down) and -1 for the left arm (left, then up). Everything is computed for the
 // right arm and multiplied by `out` at the end.
 function placeNext(arm, double) {
-  const { edge, dir, rowY, lastHalfH } = arm
+  const { edge, dir, rowY, lastHalfH, corner } = arm
+
+  // A double straight after a corner goes across the end of the corner tile.
+  // The new line then starts from the double.
+  if (double && corner) {
+    const cx = Math.max(TILE_LONG / 2 - SIDE_LIMIT, Math.min(SIDE_LIMIT - TILE_LONG / 2, corner.cx))
+    const cy = corner.end + GAP + TILE_SHORT / 2
+    return {
+      cx, cy, horizontal: true, back: dir < 0,
+      arm: { edge: cx + dir * (TILE_LONG / 2), dir, rowY: cy, lastHalfH: TILE_SHORT / 2 },
+    }
+  }
+
   const len = double ? TILE_SHORT : TILE_LONG
   // Doubles are narrow and may overhang the limit, so the turn itself is always
   // made with a regular tile (two doubles can never be adjacent).
@@ -48,6 +61,7 @@ function placeNext(arm, double) {
     arm: {
       edge: edge - dir * TILE_SHORT, dir: -dir,
       rowY: top + TILE_LONG - TILE_SHORT / 2, lastHalfH: TILE_LONG / 2,
+      corner: { cx: edge - dir * (TILE_SHORT / 2), end: top + TILE_LONG },
     },
   }
 }
