@@ -14,7 +14,7 @@ function FeltCanvas() {
       c.width = p.offsetWidth; c.height = p.offsetHeight
       const ctx = c.getContext('2d'), W = c.width, H = c.height
       // Wood-like felt background
-      ctx.fillStyle = '#1b3d2a'; ctx.fillRect(0, 0, W, H)
+      ctx.fillStyle = getComputedStyle(c).getPropertyValue('--felt').trim(); ctx.fillRect(0, 0, W, H)
       ctx.strokeStyle = 'rgba(255,255,255,0.022)'; ctx.lineWidth = 1
       for (let x = 0; x < W; x += 32) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke() }
       for (let y = 0; y < H; y += 32) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke() }

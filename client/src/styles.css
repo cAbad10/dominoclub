@@ -20,9 +20,69 @@
   --bone2: #e2d9c8;
   --bdiv: #c0b8aa;
   --pip: #1a1714;
+  --on-gold: #1a1200;
+  --felt: #1b3d2a;
+  --frame: #5a3a22;
+  --frame-edge: #2e1c0f;
+  --hand: #12181f;
+  --tray: #0d1018;
   --font: 'Syne', sans-serif;
   --mono: 'JetBrains Mono', monospace;
 }
+
+/* Sunny, light version. Same layout, different colours. */
+[data-theme="tropical"] {
+  --bg: #d3f0ee;
+  --surf: #fffdf6;
+  --surf2: #f3f7ee;
+  --surf3: #d5e8e2;
+  --br: rgba(12,74,82,0.14);
+  --br2: rgba(12,74,82,0.28);
+  --tx: #0d3b44;
+  --tx2: #3f666d;
+  --tx3: #557980;
+  --gold: #c2410c;
+  --gold2: #9f340a;
+  --green: #15803d;
+  --red: #c81e3a;
+  --t1: #b8400e;
+  --t2: #0b66a8;
+  --t3: #177a3e;
+  --t4: #a3218e;
+  --on-gold: #fff;
+  --felt: #0f7f6e;
+  --frame: #a8662f;
+  --frame-edge: #74421a;
+  --hand: #fff6df;
+  --tray: #9a6233;
+}
+/* The table itself is still dark, so its markers need the bright versions */
+[data-theme="tropical"] .board { --green: #c9f7a6; --gold: #ffd23f; }
+[data-theme="tropical"] .board-tile.last { box-shadow: 0 0 0 3px #ffd23f, 0 0 16px rgba(255,210,63,.7); }
+[data-theme="tropical"] .g-team, [data-theme="tropical"] .g-turn { background: var(--surf2); }
+[data-theme="tropical"] .g-tiles { --green: #ffd23f; }
+[data-theme="tropical"] .hcard, [data-theme="tropical"] .fp, [data-theme="tropical"] .pan { box-shadow: 0 6px 20px rgba(12,74,82,.14); }
+
+.scenery { display: none; }
+[data-theme="tropical"] .scenery {
+  display: block; position: fixed; inset: 0; overflow: hidden; pointer-events: none;
+  background: linear-gradient(#a9e4ec 0%, #dff5ec 48%, #fff0cc 82%);
+}
+[data-theme="tropical"] .screen { position: relative; }
+.sun { position: absolute; top: 7%; right: 16%; width: 110px; height: 110px; border-radius: 50%; background: #ffd866; box-shadow: 0 0 0 22px rgba(255,216,102,.28), 0 0 0 48px rgba(255,216,102,.14); }
+.sea { position: absolute; left: 0; bottom: 0; width: 100%; height: 17%; }
+.palm { position: absolute; bottom: 1%; height: 62%; }
+.palm-l { left: -70px; }
+.palm-r { right: -80px; height: 48%; transform: scaleX(-1); }
+@media (max-width: 640px) {
+  .sun { width: 70px; height: 70px; top: 5%; right: 10%; }
+  .palm { height: 27%; }
+  .palm-l { left: -66px; }
+  .palm-r { right: -64px; height: 22%; }
+}
+
+.look { display: flex; align-items: center; justify-content: center; gap: .6rem; margin-top: 1.4rem; font-size: .75rem; color: var(--tx2); }
+.look .pills { margin: 0; width: 180px; border: 1px solid var(--br); }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -79,7 +139,7 @@ html, body, #root {
 
 /* ── BUTTONS ── */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; padding: .6rem 1.2rem; border-radius: 8px; border: none; cursor: pointer; font-family: var(--font); font-size: .85rem; font-weight: 700; transition: all .15s; width: 100%; margin-top: .35rem; }
-.bp { background: var(--gold); color: #1a1200; }
+.bp { background: var(--gold); color: var(--on-gold); }
 .bp:hover { background: var(--gold2); }
 .bs { background: var(--surf2); color: var(--tx); border: 1px solid var(--br); }
 .bs:hover, .bs:active { border-color: var(--gold); }
@@ -269,9 +329,9 @@ html, body, #root {
   position: relative;
   flex-shrink: 0;
   overflow: hidden;
-  border: 8px solid #5a3a22;
+  border: 8px solid var(--frame);
   border-radius: 14px;
-  box-shadow: 0 0 0 1px #2e1c0f, 0 8px 28px rgba(0,0,0,.55);
+  box-shadow: 0 0 0 1px var(--frame-edge), 0 8px 28px rgba(0,0,0,.55);
 }
 .board-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1; }
 
@@ -308,7 +368,7 @@ html, body, #root {
 /* ── HAND TRAY ── */
 .g-hand {
   flex: 0 0 auto;
-  background: #12181f;
+  background: var(--hand);
   border-top: 2px solid var(--br2);
   display: flex;
   flex-direction: column;
@@ -383,7 +443,7 @@ html, body, #root {
 
 /* Tile tray — dark shelf look */
 .g-tile-tray {
-  background: #0d1018;
+  background: var(--tray);
   border-radius: 8px;
   padding: .4rem .5rem .35rem;
   border: 1px solid rgba(255,255,255,0.06);
