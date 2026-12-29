@@ -3,7 +3,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const {
-  createRoom, joinRoom, setReady, setTeam, addChat,
+  createRoom, joinRoom, setReady, setTeam, setMode, addChat,
   startGame, playTile, passTurn, applyRoundScore,
   startNextRound, playerDisconnect, getRoom, sanitizeForPlayer,
 } = require('./rooms');
@@ -107,6 +107,15 @@ io.on('connection', (socket) => {
     callback?.({ ok: true });
   });
 
+  socket.on('lobby:setMode', ({ mode }, callback) => {
+    const code = socket.data.roomCode;
+    if (!code) return callback?.({ ok: false, error: 'Not in a room' });
+    const result = setMode({ code, socketId: socket.id, mode });
+    if (result.error) return callback?.({ ok: false, error: result.error });
+    io.to(code).emit('lobby:updated', sanitizeForPlayer(result.room, null));
+    callback?.({ ok: true });
+  });
+
   socket.on('lobby:chat', ({ message }, callback) => {
     const code = socket.data.roomCode;
     if (!code) return;
@@ -142,6 +151,7 @@ io.on('connection', (socket) => {
       const event = scoreResult.gameWon ? 'game:over' : 'game:roundOver';
       io.to(code).emit(event, {
         scores: room.game.scores,
+        hands: room.game.hands, // the round is over, so everyone shows their tiles
         result: result.result,
         capicu: result.capicu || false,
         blocked: false,
@@ -163,6 +173,7 @@ io.on('connection', (socket) => {
       const event = scoreResult.gameWon ? 'game:over' : 'game:roundOver';
       io.to(code).emit(event, {
         scores: room.game.scores,
+        hands: room.game.hands, // the round is over, so everyone shows their tiles
         result: result.result,
         blocked: true,
       });
@@ -210,6 +221,7 @@ function handleLeave(socket) {
       room: sanitizeForPlayer(result.room, null),
     });
     socket.leave(result.code);
+    socket.data.roomCode = null;
   }
 }
 

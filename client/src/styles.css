@@ -14,6 +14,8 @@
   --red: #e05252;
   --t1: #d4a843;
   --t2: #5b9bd5;
+  --t3: #6cc48f;
+  --t4: #d988b9;
   --bone: #f4efe4;
   --bone2: #e2d9c8;
   --bdiv: #c0b8aa;
@@ -77,8 +79,6 @@ html, body, #root {
 .pills { display: flex; gap: .3rem; background: var(--surf2); border-radius: 8px; padding: 3px; margin-bottom: .75rem; }
 .pill { flex: 1; padding: .38rem; border-radius: 6px; border: none; background: none; color: var(--tx2); cursor: pointer; font-family: var(--font); font-size: .78rem; font-weight: 500; transition: all .15s; text-align: center; }
 .pill.on { background: var(--surf3); color: var(--tx); }
-.tc1 { color: var(--t1); }
-.tc2 { color: var(--t2); }
 
 /* ── LOBBY ── */
 .lw { display: grid; grid-template-columns: 1fr 250px; gap: .9rem; max-width: 760px; width: 100%; }
@@ -88,8 +88,6 @@ html, body, #root {
 .rcode { font-size: 1.9rem; font-weight: 700; font-family: var(--mono); color: var(--gold); letter-spacing: .2em; margin-bottom: .3rem; }
 .pg { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem; margin-top: .65rem; }
 .ps { background: var(--surf2); border: 1px dashed var(--br2); border-radius: 9px; padding: .7rem; min-height: 60px; display: flex; flex-direction: column; gap: .2rem; }
-.ps.f1 { border-style: solid; border-color: var(--t1); }
-.ps.f2 { border-style: solid; border-color: var(--t2); }
 .ps.emp { opacity: .4; align-items: center; justify-content: center; }
 .pn { font-weight: 700; font-size: .82rem; }
 .ptg { font-size: .62rem; font-family: var(--mono); }
@@ -158,8 +156,15 @@ html, body, #root {
   padding: .25rem .6rem;
   min-width: 72px;
 }
-.g-team.t1 { border-left: 3px solid var(--t1); }
-.g-team.t2 { border-left: 3px solid var(--t2); }
+/* Singles: up to four sides, so stack each name over its score */
+.g-score-row.singles .g-team { flex-direction: column; gap: 1px; min-width: 52px; padding: .15rem .4rem; }
+.g-score-row.singles .g-team-label { max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
+.g-score-row.singles .g-team-score { font-size: 1rem; }
+@media (max-width: 520px) {
+  .g-score-row.singles { gap: .2rem; }
+  .g-score-row.singles .g-team-label { max-width: 46px; }
+  .g-turn.singles { display: none; }
+}
 .g-team-label {
   font-size: .58rem;
   text-transform: uppercase;
@@ -174,7 +179,6 @@ html, body, #root {
   font-family: var(--mono);
   line-height: 1;
 }
-.g-divider { font-size: 1rem; color: var(--tx3); padding: 0 .1rem; }
 
 /* Round info row */
 .g-rnd { font-size: .56rem; font-family: var(--mono); color: var(--tx3); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 2px; }

@@ -92,26 +92,31 @@ function pipTotal(hand) {
   return hand.reduce((s, t) => s + t[0] + t[1], 0);
 }
 
-function calcRoundScore(winnerId, players, hands, isCapicu) {
-  if (!winnerId) {
-    // Blocked game - team with lowest pips wins difference
-    const teamPips = { 1: 0, 2: 0 };
-    players.forEach(p => { teamPips[p.team] += pipTotal(hands[p.id] || []); });
-    if (teamPips[1] < teamPips[2]) {
-      return { winTeam: 1, points: Math.ceil((teamPips[2] - teamPips[1]) / 5) * 5, blocked: true };
-    } else if (teamPips[2] < teamPips[1]) {
-      return { winTeam: 2, points: Math.ceil((teamPips[1] - teamPips[2]) / 5) * 5, blocked: true };
+// player.team is the side a player scores for: 1-2 in teams, 1-4 in singles
+// winnerId is null when the game is blocked.
+function calcRoundScore({ winnerId, players, hands, capicu = false, starterId }) {
+  const blocked = !winnerId;
+  let winner = players.find(p => p.id === winnerId);
+
+  if (blocked) {
+    // The lowest single hand wins it for that player's side
+    const total = p => pipTotal(hands[p.id] || []);
+    const low = Math.min(...players.map(total));
+    const lowest = players.filter(p => total(p) === low);
+    if (lowest.some(p => p.team !== lowest[0].team)) {
+      // Tied between sides: no points, and the start moves on to the next player
+      const idx = players.findIndex(p => p.id === starterId);
+      return { winTeam: null, points: 0, blocked, nextStarterId: players[(idx + 1) % players.length].id };
     }
-    return { winTeam: null, points: 0, blocked: true };
+    winner = lowest[0];
   }
 
-  const winner = players.find(p => p.id === winnerId);
-  const oppPips = players
-    .filter(p => p.id !== winnerId)
+  // Only the other side's tiles count; in singles that is everyone else
+  const pips = players
+    .filter(p => p.team !== winner.team)
     .reduce((s, p) => s + pipTotal(hands[p.id] || []), 0);
-  let points = Math.ceil(oppPips / 5) * 5;
-  if (isCapicu) points += 10;
-  return { winTeam: winner.team, points, capicu: isCapicu };
+  const points = Math.ceil(pips / 5) * 5 + (capicu ? 10 : 0);
+  return { winTeam: winner.team, points, blocked, capicu, nextStarterId: winner.id };
 }
 
 module.exports = {

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import Board from './Board'
 import Domino from './Domino'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
+import { getSides, sideColor } from '../game/scoring'
 
 // ── FELT CANVAS ───────────────────────────────────────────────────────────────
 function FeltCanvas() {
@@ -34,9 +35,9 @@ function FeltCanvas() {
 }
 
 // ── OPPONENT CARD ─────────────────────────────────────────────────────────────
-function OppCard({ player, isActive, handCount, vertical=false }) {
+function OppCard({ player, showTeam, isActive, handCount, vertical=false }) {
   if (!player) return null
-  const tc = player.team===1 ? 'var(--t1)' : 'var(--t2)'
+  const tc = sideColor(player.team)
   const count = handCount||0
   const danger = count===1
   const show = Math.min(count, vertical?6:9)
@@ -63,7 +64,7 @@ function OppCard({ player, isActive, handCount, vertical=false }) {
       <div style={{display:'flex',alignItems:'center',gap:5}}>
         <div style={{width:7,height:7,borderRadius:'50%',background:isActive?'var(--green)':'var(--surf3)',boxShadow:isActive?'0 0 6px var(--green)':'none',flexShrink:0}}/>
         <div style={{fontSize:'.7rem',fontWeight:700,fontFamily:'var(--mono)',color:tc,whiteSpace:'nowrap'}}>{player.name}</div>
-        <div style={{fontSize:'.6rem',fontFamily:'var(--mono)',color:tc,opacity:.6}}>T{player.team}</div>
+        {showTeam && <div style={{fontSize:'.6rem',fontFamily:'var(--mono)',color:tc,opacity:.6}}>T{player.team}</div>}
       </div>
       <div style={{display:'flex',gap:2,justifyContent:'center'}}>
         {Array.from({length:show}).map((_,i)=>(
@@ -124,7 +125,10 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   const game = room.game
   const players = room.players || []
   const chain = game.chain || []
-  const scores = game.scores || {t1:0,t2:0}
+  const scores = game.scores || {}
+  const isTeams = room.mode !== 'ffa'
+  const sides = getSides(room)
+  const sideName = id => sides.find(s=>s.id===id)?.short || ''
   const handCounts = game.handCounts || {}
   const myHandSafe = Array.isArray(myHand) ? myHand : []
   const myPlayer = players.find(p=>p.id===myId)
@@ -134,8 +138,9 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   const isFirst = chain.length === 0
 
   const myIdx = players.findIndex(p=>p.id===myId)
-  const getP = off => players.length>0 ? players[(myIdx+off)%players.length]||null : null
-  const leftP=getP(1), topP=getP(2), rightP=getP(3)
+  // Seats by turn order: 2 players sit across, 3 sit left and right
+  const seats = {2:[null,1,null], 3:[1,null,2]}[players.length] || [1,2,3]
+  const [leftP, topP, rightP] = seats.map(off => off ? players[(myIdx+off)%players.length]||null : null)
 
   // Light up the ends the held tile fits, or any playable end if none is held
   const heldTile = ghostTile || (selectedIdx!==null ? myHandSafe[selectedIdx] : null)
@@ -208,27 +213,24 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
         </div>
 
         <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:0}}>
-          <div className="g-score-row">
-            <div className="g-team t1">
-              <div className="g-team-label tc1">T1</div>
-              <div className="g-team-score tc1">{scores.t1}</div>
-            </div>
-            <div className="g-divider">·</div>
-            <div className="g-team t2">
-              <div className="g-team-label tc2">T2</div>
-              <div className="g-team-score tc2">{scores.t2}</div>
-            </div>
+          <div className={`g-score-row ${isTeams?'':'singles'}`}>
+            {sides.map(s=>(
+              <div key={s.id} className="g-team" style={{borderLeft:`3px solid ${sideColor(s.id)}`,color:sideColor(s.id)}}>
+                <div className="g-team-label">{s.short}</div>
+                <div className="g-team-score">{scores[`t${s.id}`]||0}</div>
+              </div>
+            ))}
           </div>
           <div className="g-rnd">
             {lastRound
-              ? <><em>+{lastRound.points}pts T{lastRound.winTeam}{lastRound.capicu?' ⚡':''}</em> · Rnd {game.roundNum||1} of {room.target||100}</>
+              ? <><em>{lastRound.winTeam?`+${lastRound.points}pts ${sideName(lastRound.winTeam)}`:'No points'}{lastRound.capicu?' ⚡':''}</em> · Rnd {game.roundNum||1} of {room.target||100}</>
               : <>Rnd {game.roundNum||1} · First to {room.target||100}</>
             }
           </div>
         </div>
 
         <div style={{flexShrink:0,display:'flex',flexDirection:'column',alignItems:'flex-end',gap:2}}>
-          <div className="g-turn">Turn: <strong>{curName}</strong></div>
+          <div className={`g-turn ${isTeams?'':'singles'}`}>Turn: <strong>{curName}</strong></div>
           {scoreHistory?.length>0 && (
             <button
               onClick={()=>setShowHistory(h=>!h)}
@@ -244,15 +246,14 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
       {showHistory && scoreHistory?.length>0 && (
         <div style={{position:'absolute',top:52,right:0,zIndex:50,background:'var(--surf)',border:'1px solid var(--br2)',borderRadius:'0 0 0 10px',minWidth:220,boxShadow:'0 4px 20px rgba(0,0,0,.5)'}}>
           <div style={{padding:'.35rem .6rem',borderBottom:'1px solid var(--br)'}}>
-            <div style={{display:'grid',gridTemplateColumns:'26px 1fr 1fr 56px',fontSize:'.56rem',fontFamily:'var(--mono)',color:'var(--tx3)',textTransform:'uppercase'}}>
-              <span>#</span><span style={{color:'var(--t1)'}}>T1</span><span style={{color:'var(--t2)'}}>T2</span><span>+pts</span>
+            <div style={{display:'grid',gridTemplateColumns:`26px repeat(${sides.length}, 1fr) 56px`,fontSize:'.56rem',fontFamily:'var(--mono)',color:'var(--tx3)',textTransform:'uppercase'}}>
+              <span>#</span>{sides.map(s=><span key={s.id} style={{color:sideColor(s.id),overflow:'hidden',textOverflow:'ellipsis'}}>{s.short}</span>)}<span>+pts</span>
             </div>
           </div>
           {scoreHistory.map((r,i)=>(
-            <div key={i} style={{display:'grid',gridTemplateColumns:'26px 1fr 1fr 56px',padding:'.26rem .6rem',fontSize:'.68rem',fontFamily:'var(--mono)',borderBottom:i<scoreHistory.length-1?'1px solid var(--br)':'none'}}>
+            <div key={i} style={{display:'grid',gridTemplateColumns:`26px repeat(${sides.length}, 1fr) 56px`,padding:'.26rem .6rem',fontSize:'.68rem',fontFamily:'var(--mono)',borderBottom:i<scoreHistory.length-1?'1px solid var(--br)':'none'}}>
               <span style={{color:'var(--tx3)'}}>{r.round}</span>
-              <span style={{color:r.winTeam===1?'var(--t1)':'var(--tx2)',fontWeight:r.winTeam===1?700:400}}>{r.t1}</span>
-              <span style={{color:r.winTeam===2?'var(--t2)':'var(--tx2)',fontWeight:r.winTeam===2?700:400}}>{r.t2}</span>
+              {sides.map(s=><span key={s.id} style={{color:r.winTeam===s.id?sideColor(s.id):'var(--tx2)',fontWeight:r.winTeam===s.id?700:400}}>{r.scores[`t${s.id}`]||0}</span>)}
               <span style={{color:'var(--tx3)',fontSize:'.56rem'}}>{r.winTeam?`+${r.points}${r.capicu?'⚡':''}`:r.blocked?'blk':'—'}</span>
             </div>
           ))}
@@ -261,9 +262,9 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
 
       {/* ── OPPONENT ACROSS (top strip) — all opponents on narrow screens ── */}
       <div className="g-opps">
-        <div className="g-opp-narrow"><OppCard player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0}/></div>
-        <OppCard player={topP} isActive={topP?.id===game.currentPlayerId} handCount={handCounts[topP?.id]??0} vertical={false}/>
-        <div className="g-opp-narrow"><OppCard player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0}/></div>
+        <div className="g-opp-narrow"><OppCard showTeam={isTeams} player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0}/></div>
+        <OppCard showTeam={isTeams} player={topP} isActive={topP?.id===game.currentPlayerId} handCount={handCounts[topP?.id]??0} vertical={false}/>
+        <div className="g-opp-narrow"><OppCard showTeam={isTeams} player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0}/></div>
       </div>
 
       {/* ── MIDDLE ROW ── */}
@@ -271,7 +272,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
 
         {/* Left player */}
         <div className="g-side g-side-l">
-          <OppCard player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0} vertical/>
+          <OppCard showTeam={isTeams} player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0} vertical/>
         </div>
 
         {/* Table */}
@@ -299,7 +300,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
 
         {/* Right player */}
         <div className="g-side g-side-r">
-          <OppCard player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0} vertical/>
+          <OppCard showTeam={isTeams} player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0} vertical/>
         </div>
       </div>
 
@@ -326,15 +327,15 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
           <div className="g-hand-info">
             <div style={{display:'flex',alignItems:'center',gap:'.4rem'}}>
               <span className="hlbl">{myPlayer?.name||'Your Hand'}</span>
-              <span className={`tag ${myPlayer?.team===1?'tc1':'tc2'}`} style={{fontSize:'.54rem',padding:'1px 5px'}}>
-                T{myPlayer?.team||1}
+              <span className="tag" style={{fontSize:'.54rem',padding:'1px 5px',color:sideColor(myPlayer?.team||1)}}>
+                {isTeams ? `T${myPlayer?.team||1}` : 'Singles'}
               </span>
             </div>
             <div className="hhin">{hint}</div>
           </div>
           {lastPlayer && (
             <div className="g-last" aria-live="polite">
-              <span><strong className={lastPlayer.team===1?'tc1':'tc2'}>{lastMove.playerId===myId?'You':lastPlayer.name}</strong> {lastMove.type==='pass'?'passed':'played'}</span>
+              <span><strong style={{color:sideColor(lastPlayer.team)}}>{lastMove.playerId===myId?'You':lastPlayer.name}</strong> {lastMove.type==='pass'?'passed':'played'}</span>
               {lastMove.tile && <Domino tile={lastMove.tile} size="mini" horizontal onBoard/>}
             </div>
           )}

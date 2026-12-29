@@ -1,6 +1,6 @@
 # 🁣 Dominó — Cuban Rules Multiplayer
 
-Real-time Cuban dominoes with WebSocket multiplayer. Teams 2v2, Free-for-All, Double-9 set, Capicú bonus, 100-point target.
+Real-time Cuban dominoes with WebSocket multiplayer. Teams 2v2 or Singles, Double-9 set, Capicú bonus, 100-point target.
 
 ---
 
