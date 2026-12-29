@@ -3,11 +3,14 @@ const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const { pickAutoMove } = require('./engine');
+const accounts = require('./accounts');
 const {
   createRoom, joinRoom, rejoinRoom, setReady, setTeam, setMode, addChat,
   startGame, playTile, passTurn, applyRoundScore, startNextRound,
   markAway, passHost, removePlayer, deleteRoom, getRoom, sanitizeForPlayer,
 } = require('./rooms');
+
+const TARGETS = [50, 100, 150, 200];
 
 // ── AWAY PLAYERS ──────────────────────────────────────────────────────────────
 const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30_000;    // in a game: then the server plays for them
@@ -66,6 +69,39 @@ app.get('/', (req, res) => {
 io.on('connection', (socket) => {
   console.log(`[+] Connected: ${socket.id} from ${socket.handshake.headers.origin || 'unknown'}`);
 
+  // ── ACCOUNT ──
+  socket.on('account:signIn', async ({ accessToken } = {}, callback) => {
+    if (!accounts.enabled) return callback?.({ ok: false, error: 'Accounts are not set up yet' });
+    try {
+      const profile = await accounts.signIn(accessToken);
+      if (!profile) return callback?.({ ok: false, error: 'Please sign in again' });
+      socket.data.accountId = profile.id;
+      const player = seatedPlayer(socket);
+      if (player) player.accountId = profile.id;
+      callback?.({ ok: true, profile });
+    } catch (err) {
+      console.error('account:signIn error', err.message);
+      callback?.({ ok: false, error: "Couldn't load your account. Try again soon" });
+    }
+  });
+
+  socket.on('account:signOut', () => {
+    socket.data.accountId = null;
+    const player = seatedPlayer(socket);
+    if (player) player.accountId = null;
+  });
+
+  socket.on('account:rename', async ({ name } = {}, callback) => {
+    if (!socket.data.accountId) return callback?.({ ok: false, error: 'Please sign in first' });
+    try {
+      const profile = await accounts.rename(socket.data.accountId, name);
+      callback?.(profile ? { ok: true, profile } : { ok: false, error: 'Enter a name' });
+    } catch (err) {
+      console.error('account:rename error', err.message);
+      callback?.({ ok: false, error: "Couldn't save your name. Try again soon" });
+    }
+  });
+
   socket.on('room:create', ({ name, mode, target }, callback) => {
     try {
       leaveRoom(socket);
@@ -73,7 +109,7 @@ io.on('connection', (socket) => {
         socketId: socket.id,
         hostName: name || 'Player',
         mode: mode || 'teams',
-        target: target || 100,
+        target: TARGETS.includes(target) ? target : 100,
       });
       seatSocket(socket, room, player);
       console.log(`[Room] Created ${room.code}`);
@@ -109,7 +145,7 @@ io.on('connection', (socket) => {
     if (old) {
       // The newest connection wins; make the old one let go of the seat
       old.leave(room.code);
-      old.data = {};
+      clearSeat(old);
       old.emit('session:replaced');
     }
     if (socket.data.playerId !== player.id) leaveRoom(socket);
@@ -212,6 +248,37 @@ function seatSocket(socket, room, player) {
   socket.join(room.code);
   socket.data.roomCode = room.code;
   socket.data.playerId = player.id;
+  if (socket.data.accountId) player.accountId = socket.data.accountId;
+}
+
+// Forget the seat but not who is signed in
+function clearSeat(socket) {
+  socket.data.roomCode = null;
+  socket.data.playerId = null;
+}
+
+function seatedPlayer(socket) {
+  return getRoom(socket.data.roomCode)?.players.find(p => p.id === socket.data.playerId);
+}
+
+// Save the finished game for everyone who is signed in and didn't quit.
+// Never holds up the game: if the database is down, play carries on.
+async function rewardPlayers(room, winTeam) {
+  if (!accounts.enabled) return;
+  const { gameId, mode } = room;
+  const seats = room.players.filter(p => p.accountId && !p.left);
+  for (const player of seats) {
+    // One account in several seats would be playing against itself
+    if (seats.filter(p => p.accountId === player.accountId).length > 1) continue;
+    try {
+      const saved = await accounts.recordGame({
+        gameId, playerId: player.accountId, won: player.team === winTeam, mode,
+      });
+      if (saved) io.sockets.sockets.get(player.socketId)?.emit('account:updated', saved);
+    } catch (err) {
+      console.error('[Accounts] Could not save game:', err.message);
+    }
+  }
 }
 
 // Send everyone in the room their own view of it. With `extra`, the room is
@@ -240,6 +307,7 @@ function finishMove(code, result) {
     // Kept so a player who reconnects now still gets the result screen
     room.game.summary = { ...summary, gameWon };
     io.to(code).emit(gameWon ? 'game:over' : 'game:roundOver', summary);
+    if (gameWon) rewardPlayers(room, result.result.winTeam);
   }
   checkAway(code);
 }
@@ -251,7 +319,7 @@ function leaveRoom(socket) {
 function dropSeat(socket, left) {
   const { roomCode: code, playerId } = socket.data;
   if (!code) return;
-  socket.data = {};
+  clearSeat(socket);
   socket.leave(code);
   const result = markAway({ code, playerId, left });
   if (!result) return;

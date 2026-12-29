@@ -24,7 +24,7 @@ function generateCode() {
 function newPlayer({ socketId, name, team }) {
   return {
     id: uuidv4(), token: uuidv4(), socketId, name, team,
-    ready: false, connected: true, left: false, awaySince: null,
+    ready: false, connected: true, left: false, awaySince: null, accountId: null,
   };
 }
 
@@ -128,6 +128,7 @@ function startGame(code, playerId) {
   const firstPlayerId = findFirstPlayer(hands);
 
   room.phase = 'playing';
+  room.gameId = uuidv4();
   room.game = {
     hands,
     boneyard,

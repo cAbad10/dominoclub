@@ -55,6 +55,17 @@ html, body, #root {
 .hct { font-size: .92rem; font-weight: 700; margin-bottom: .15rem; }
 .hcd { font-size: .7rem; color: var(--tx2); }
 
+/* ── ACCOUNT ── */
+.acct { width: 100%; max-width: 380px; margin-bottom: 1rem; text-align: center; }
+.acct-note { font-size: .7rem; color: var(--tx2); margin-top: .4rem; }
+.acct-row { display: flex; align-items: center; justify-content: center; gap: .7rem; }
+.acct-link { background: none; border: none; color: var(--tx2); font-family: var(--font); font-size: .75rem; text-decoration: underline; cursor: pointer; padding: .3rem 0; }
+.acct-link:hover { color: var(--tx); }
+.acct-stats { display: flex; justify-content: center; gap: 1.1rem; margin-top: .4rem; font-size: .75rem; color: var(--tx2); }
+.acct-stats b { color: var(--gold); font-family: var(--mono); }
+.earned { color: var(--gold); font-weight: 700; margin-bottom: .8rem; }
+.earned.guest { color: var(--tx2); font-weight: 400; font-size: .75rem; }
+
 /* ── FORMS ── */
 .fp { background: var(--surf); border: 1px solid var(--br); border-radius: 16px; padding: 1.6rem; width: 100%; max-width: 340px; }
 .ftt { font-size: 1.15rem; font-weight: 700; margin-bottom: 1.2rem; }

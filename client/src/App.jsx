@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useSocket } from './hooks/useSocket'
+import { useAccount } from './hooks/useAccount'
 import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
+import AccountPanel from './components/AccountPanel'
 import { RoundModal, WinModal } from './components/Modals'
 import { canPlayTile, getChainEnds, isCapicu, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
@@ -98,6 +100,7 @@ function useToast() {
 export default function App() {
   const { emit, on, connected } = useSocket()
   const { toast, show: showToast } = useToast()
+  const account = useAccount({ connected, emit, on, onError: showToast })
 
   const [screen, setScreen] = useState(() => readInviteCode() ? 'join' : 'home')
   const [room, setRoom] = useState(null)
@@ -138,6 +141,7 @@ export default function App() {
         clearTimeout(resultTimer.current)
         syncRoom(r); setScreen('game')
         setRoundResult(null); setGameResult(null)
+        account.clearEarned()
       }),
       on('game:stateUpdate', r => {
         setMyHand(r.game?.hands?.[myIdRef.current] || [])
@@ -178,6 +182,18 @@ export default function App() {
     ]
     return () => offs.forEach(f => f?.())
   }, [on])
+
+  // Keep the name fields on the saved name, without replacing anything typed
+  const prefilledName = useRef('')
+  useEffect(() => {
+    const name = account.profile?.name
+    if (!name) return
+    const old = prefilledName.current
+    prefilledName.current = name
+    const fill = f => (f.name && f.name !== old ? f : { ...f, name })
+    setCreateForm(fill)
+    setJoinForm(fill)
+  }, [account.profile?.name])
 
   // ── RESET ────────────────────────────────────────────────────────────────────
   function reset() {
@@ -533,6 +549,7 @@ export default function App() {
           onDemo={() => setScreen('demoSetup')}
           savedCode={savedSeat()?.code}
           onRejoin={() => rejoin(savedSeat())}
+          account={account}
         />
       )}
 
@@ -622,6 +639,7 @@ export default function App() {
       {screen === 'join' && (
         <div className="screen">
           <button className="bk" onClick={() => setScreen('home')}>← Back</button>
+          {!account.profile && <AccountPanel account={account} />}
           <div className="fp">
             <div className="ftt">Join Room</div>
             <div className="fg">
@@ -678,6 +696,7 @@ export default function App() {
           {gameResult && (
             <WinModal
               scores={gameResult.scores} winTeam={gameResult.winTeam}
+              coins={isDemo || !account.enabled ? null : { signedIn: !!account.profile, earned: account.earned }}
               mode={room.mode}
               onPlayAgain={isDemo ? () => startDemo(demoForm) : () => emit('game:start', {})}
               onHome={isDemo ? reset : leaveOnline}
