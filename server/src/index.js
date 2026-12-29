@@ -11,6 +11,8 @@ const {
 } = require('./rooms');
 
 const TARGETS = [50, 100, 150, 200];
+const EMOTES = ['up', 'down', 'laugh', 'cry']; // match client/src/game/emotes.js
+const EMOTE_COOLDOWN_MS = 1200;
 
 // ── AWAY PLAYERS ──────────────────────────────────────────────────────────────
 const AWAY_GRACE_MS = Number(process.env.AWAY_GRACE_MS) || 30_000;    // in a game: then the server plays for them
@@ -217,6 +219,17 @@ io.on('connection', (socket) => {
     const result = passTurn({ code, playerId: socket.data.playerId });
     if (result.error) return callback?.({ ok: false, error: result.error });
     finishMove(code, result);
+    callback?.({ ok: true });
+  });
+
+  socket.on('game:emote', ({ emote } = {}, callback) => {
+    const { roomCode: code, playerId } = socket.data;
+    if (!code) return callback?.({ ok: false, error: 'Not in a room' });
+    if (!EMOTES.includes(emote)) return callback?.({ ok: false, error: 'Unknown reaction' });
+    const now = Date.now();
+    if (now - (socket.data.lastEmoteAt || 0) < EMOTE_COOLDOWN_MS) return callback?.({ ok: false, error: 'Too fast' });
+    socket.data.lastEmoteAt = now;
+    io.to(code).emit('game:emote', { playerId, emote });
     callback?.({ ok: true });
   });
 

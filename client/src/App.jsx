@@ -7,6 +7,8 @@ import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
 import WelcomeScreen from './components/WelcomeScreen'
 import { RoundModal, WinModal } from './components/Modals'
+import { enableSound } from './game/sound'
+import { EMOTE_SHOW_MS } from './game/emotes'
 import { canPlayTile, getChainEnds, isCapicu, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
 import { MODES, assignSides, newScores, scoreRound } from './game/scoring'
@@ -114,6 +116,7 @@ export default function App() {
   const [joinForm, setJoinForm] = useState(() => ({ name: '', code: readInviteCode() }))
   const [demoForm, setDemoForm] = useState({ mode: 'teams', target: 100, level: 'medium' })
   const [scoreHistory, setScoreHistory] = useState([])
+  const [emotes, setEmotes] = useState({}) // playerId -> { id, key }, while showing
 
   // refs so bot callbacks always see latest state without stale closures
   const roomRef = useRef(null)
@@ -130,6 +133,24 @@ export default function App() {
   function syncRoom(r) {
     roomRef.current = r
     setRoom(r)
+  }
+
+  useEffect(enableSound, [])
+
+  // ── EMOTES ───────────────────────────────────────────────────────────────────
+  function showEmote(playerId, id) {
+    const key = `${id}-${Date.now()}`
+    setEmotes(all => ({ ...all, [playerId]: { id, key } }))
+    setTimeout(() => setEmotes(all => {
+      if (all[playerId]?.key !== key) return all
+      const { [playerId]: _gone, ...rest } = all
+      return rest
+    }), EMOTE_SHOW_MS)
+  }
+
+  function handleEmote(id) {
+    if (isDemo) showEmote('you', id)
+    else emit('game:emote', { emote: id }) // shown when the server sends it to the table
   }
 
   // ── SOCKET LISTENERS ────────────────────────────────────────────────────────
@@ -171,6 +192,7 @@ export default function App() {
         showToast(away ? `${playerName} lost connection` : `${playerName} left`)
         if (r) setRoom(p => (p ? { ...p, ...r } : p))
       }),
+      on('game:emote', ({ playerId, emote }) => showEmote(playerId, emote)),
       on('player:rejoined', ({ playerId, playerName, room: r }) => {
         if (playerId !== myIdRef.current) showToast(`${playerName} is back`)
         if (r) setRoom(p => (p ? { ...p, ...r } : p))
@@ -204,7 +226,7 @@ export default function App() {
     roomRef.current = null
     setScreen('home'); setRoom(null); setMyId(null)
     setMyHand([]); setRoundResult(null); setGameResult(null)
-    setIsDemo(false); setScoreHistory([])
+    setIsDemo(false); setScoreHistory([]); setEmotes({})
   }
 
   // ── RECONNECT ────────────────────────────────────────────────────────────────
@@ -688,6 +710,7 @@ export default function App() {
             onPass={handlePass}
             onLeave={isDemo ? reset : leaveOnline}
             scoreHistory={scoreHistory}
+            emotes={emotes} onEmote={handleEmote}
           />
           {roundResult && (
             <RoundModal

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Board from './Board'
 import Domino from './Domino'
+import { SoundButton, EmotePicker, EmoteBubble } from './TableControls'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
 import { getSides, sideColor } from '../game/scoring'
 
@@ -112,7 +113,7 @@ function FirstTileZone({ active, onDrop, onClick }) {
 }
 
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
-export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory }) {
+export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, emotes, onEmote }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
   const [ghostTile, setGhostTile] = useState(null)
   const [ghostPos, setGhostPos] = useState({x:0,y:0})
@@ -155,10 +156,8 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   // Last move, shown to everyone: who played (or passed) and what
   const lastMove = game.lastMove || null
   const lastPlayer = lastMove && players.find(p=>p.id===lastMove.playerId)
-  const lastSeat = lastMove && (
-    lastMove.playerId===myId ? 'bottom'
-    : lastMove.playerId===leftP?.id ? 'left'
-    : lastMove.playerId===topP?.id ? 'top' : 'right')
+  const seatOf = id => id===myId ? 'bottom' : id===leftP?.id ? 'left' : id===topP?.id ? 'top' : 'right'
+  const lastSeat = lastMove && seatOf(lastMove.playerId)
   const showEndBtns = isMyTurn && selectedIdx!==null && !isFirst
   const curName = players.find(p=>p.id===game.currentPlayerId)?.name||'—'
   const lastRound = scoreHistory?.length ? scoreHistory[scoreHistory.length-1] : null
@@ -282,7 +281,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
         {/* Table */}
         <div className="g-table">
           <Board
-            chain={chain}
+            chain={chain} roundOver={!!game.roundOver}
             lastTile={lastMove?.tile} lastSeat={lastSeat}
             ends={{L,R}} canL={canL} canR={canR}
             onDrop={handleDrop} onEndClick={handleEndChoice}
@@ -300,6 +299,11 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
               />
             )}
           </Board>
+          {players.map(p=>emotes?.[p.id] && (
+            <EmoteBubble key={p.id} seat={seatOf(p.id)} name={p.id===myId?'You':p.name} emote={emotes[p.id]}/>
+          ))}
+          <SoundButton/>
+          <EmotePicker onEmote={onEmote}/>
         </div>
 
         {/* Right player */}

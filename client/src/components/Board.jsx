@@ -1,6 +1,7 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Domino from './Domino'
 import { layoutChain } from '../game/layout'
+import { playTileSound } from '../game/sound'
 
 // Direction a tile flies in from, by the seat of whoever played it
 const SEAT_OFFSET = {
@@ -29,7 +30,7 @@ function EndZone({ side, slot, value, active, onDrop, onClick }) {
 }
 
 // ── SQUARE TABLE ──────────────────────────────────────────────────────────────
-export default function Board({ chain, lastTile, lastSeat, ends, canL, canR, onDrop, onEndClick, background, children }) {
+export default function Board({ chain, roundOver, lastTile, lastSeat, ends, canL, canR, onDrop, onEndClick, background, children }) {
   const wrapRef = useRef(null)
   const [size, setSize] = useState(0)
 
@@ -41,6 +42,16 @@ export default function Board({ chain, lastTile, lastSeat, ends, canL, canR, onD
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  // Clack as each new tile lands. Catching up after a reconnect stays silent.
+  const tilesHeard = useRef(chain.length)
+  useEffect(() => {
+    const isNewTile = chain.length === tilesHeard.current + 1
+    tilesHeard.current = chain.length
+    if (!isNewTile) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    playTileSound({ delay: still ? 0 : 0.2, slam: roundOver })
+  }, [chain.length])
 
   const { items, slots, view } = layoutChain(chain)
   // the frame is drawn inside the square, so keep the tiles clear of it

@@ -365,6 +365,43 @@ html, body, #root {
 .end-zone.on { border-color: var(--green); background: rgba(76,175,125,.12); color: var(--green); cursor: pointer; animation: dp 1.2s infinite; }
 .end-zone.over { border-color: var(--gold); background: rgba(212,168,67,.2); color: var(--gold); animation: none; }
 
+/* ── SOUND AND REACTIONS ── */
+.table-btn {
+  width: 44px; height: 44px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem; line-height: 1;
+  background: var(--surf); border: 1px solid var(--br2); border-radius: 50%;
+  cursor: pointer; transition: transform .15s;
+}
+.table-btn:hover:not(:disabled) { transform: scale(1.08); }
+.table-btn:disabled { opacity: .45; cursor: default; }
+.sound-btn { position: absolute; left: 8px; bottom: 8px; z-index: 5; }
+.emote-picker { position: absolute; right: 8px; bottom: 8px; z-index: 6; }
+.emote-tray { position: absolute; right: 0; bottom: 52px; display: flex; gap: 6px; padding: 6px; background: var(--surf2); border: 1px solid var(--br2); border-radius: 30px; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
+
+.emote-bubble {
+  position: absolute; z-index: 4; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: .4rem .7rem .35rem;
+  background: var(--surf); border: 1px solid var(--br2); border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.4);
+  animation: emote-pop 2.6s ease both;
+}
+.emote-icon { font-size: 2.1rem; line-height: 1.1; }
+.emote-name { font-size: .65rem; font-family: var(--mono); color: var(--tx2); }
+/* `translate` places the bubble, leaving `transform` free for the animation */
+.emote-bubble.top { top: 10px; left: 50%; translate: -50% 0; }
+.emote-bubble.bottom { bottom: 10px; left: 50%; translate: -50% 0; }
+.emote-bubble.left { left: 10px; top: 50%; translate: 0 -50%; }
+.emote-bubble.right { right: 10px; top: 50%; translate: 0 -50%; }
+@keyframes emote-pop {
+  0% { transform: scale(.3); opacity: 0; }
+  10% { transform: scale(1.15); opacity: 1; }
+  18%, 85% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .emote-bubble { animation: none; } }
+
 /* ── HAND TRAY ── */
 .g-hand {
   flex: 0 0 auto;
