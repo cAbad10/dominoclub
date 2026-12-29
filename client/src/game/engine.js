@@ -15,6 +15,13 @@ export function tileMatchesEnd(tile, end) {
   return tile[0] === end || tile[1] === end
 }
 
+// Mirrors isCapicu in server/src/engine.js: the last tile fits both ends
+export function isCapicu(tile, chain) {
+  if (chain.length < 2) return false
+  const { L, R } = getChainEnds(chain)
+  return (tile[0] === L && tile[1] === R) || (tile[1] === L && tile[0] === R)
+}
+
 export function pipTotal(hand) {
   return hand.reduce((s, t) => s + t[0] + t[1], 0)
 }

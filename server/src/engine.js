@@ -77,6 +77,15 @@ function buildChainEntry(tile, side, chain) {
   }
 }
 
+// Simple move for a player who is away: doubles first, then the heaviest tile
+function pickAutoMove(hand, chain) {
+  const value = t => (t[0] === t[1] ? 100 : 0) + t[0] + t[1];
+  const [tile] = hand.filter(t => canPlayTile(t, chain)).sort((a, b) => value(b) - value(a));
+  if (!tile) return null;
+  const { L } = getChainEnds(chain);
+  return { tile, side: !chain.length || tile[0] === L || tile[1] === L ? 'left' : 'right' };
+}
+
 function isCapicu(tile, chain) {
   if (chain.length < 2) return false;
   const { L, R } = getChainEnds(chain);
@@ -126,6 +135,7 @@ module.exports = {
   canPlayTile,
   buildChainEntry,
   isCapicu,
+  pickAutoMove,
   pipTotal,
   calcRoundScore,
 };

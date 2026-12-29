@@ -14,8 +14,10 @@ export function useSocket() {
       socket = io(SERVER_URL, {
         autoConnect: true,
         reconnection: true,
-        reconnectionAttempts: 5,
-        reconnectionDelay: 1500,
+        // Never give up: the seat in the game is still there to come back to
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
         timeout: 10000,
       })
     } catch (err) {
@@ -46,7 +48,16 @@ export function useSocket() {
       setConnected(false)
     })
 
+    // Phones pause the page when locked; reconnect as soon as it is back
+    const wake = () => {
+      if (document.visibilityState === 'visible' && !socket.connected) socket.connect()
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('online', wake)
+
     return () => {
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('online', wake)
       socket.disconnect()
       socketRef.current = null
     }

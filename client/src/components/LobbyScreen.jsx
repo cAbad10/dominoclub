@@ -50,7 +50,7 @@ export default function LobbyScreen({ room, myId, onReady, onSetMode, onSetTeam,
                       {p.id === room.hostId && <span style={{ fontSize: '.6rem', color: 'var(--gold)' }}> ★</span>}
                     </div>
                     {isTeams && <div className="ptg" style={{ color: sideColor(p.team) }}>Team {p.team}</div>}
-                    {p.ready
+                    {p.connected === false ? <span className="wb">Reconnecting...</span> : p.ready
                       ? <span className="rb">Ready</span>
                       : <span className="wb">Not ready</span>
                     }

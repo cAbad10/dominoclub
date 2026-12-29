@@ -4,10 +4,11 @@ import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
 import { RoundModal, WinModal } from './components/Modals'
-import { canPlayTile, getChainEnds, tileMatchesEnd } from './game/engine'
+import { canPlayTile, getChainEnds, isCapicu, tileMatchesEnd } from './game/engine'
 import { BOT_LEVELS, pickBotMove } from './game/bots'
 import { MODES, assignSides, newScores, scoreRound } from './game/scoring'
 import { readInviteCode, clearInviteCode } from './game/invite'
+import { tabSeat, savedSeat, saveSeat, clearSeat, forgetTabSeat } from './game/session'
 
 // ── DOMINO HELPERS ────────────────────────────────────────────────────────────
 const FULL_SET = []
@@ -100,7 +101,7 @@ export default function App() {
 
   const [screen, setScreen] = useState(() => readInviteCode() ? 'join' : 'home')
   const [room, setRoom] = useState(null)
-  const [myId, setMyId] = useState(null)
+  const [myId, setMyIdState] = useState(null)
   const [myHand, setMyHand] = useState([])
   const [roundResult, setRoundResult] = useState(null)
   const [gameResult, setGameResult] = useState(null)
@@ -115,6 +116,12 @@ export default function App() {
   const botTimer = useRef(null)
   const resultTimer = useRef(null)
   const demoActive = useRef(false)
+  const myIdRef = useRef(null)
+
+  function setMyId(id) {
+    myIdRef.current = id
+    setMyIdState(id)
+  }
 
   function syncRoom(r) {
     roomRef.current = r
@@ -124,16 +131,16 @@ export default function App() {
   // ── SOCKET LISTENERS ────────────────────────────────────────────────────────
   useEffect(() => {
     const offs = [
-      on('lobby:updated', r => setRoom(p => ({ ...p, ...r }))),
+      on('lobby:updated', r => setRoom(p => (p ? { ...p, ...r } : p))),
       on('chat:message', msg => setRoom(r => r ? { ...r, chat: [...(r.chat || []), msg] } : r)),
       on('game:started', r => {
-        setMyHand(r.game?.hands?.[myId] || [])
+        setMyHand(r.game?.hands?.[myIdRef.current] || [])
         clearTimeout(resultTimer.current)
         syncRoom(r); setScreen('game')
         setRoundResult(null); setGameResult(null)
       }),
       on('game:stateUpdate', r => {
-        setMyHand(r.game?.hands?.[myId] || [])
+        setMyHand(r.game?.hands?.[myIdRef.current] || [])
         syncRoom(r)
       }),
       on('game:roundOver', ({ scores, hands, result, capicu, blocked }) => {
@@ -151,17 +158,26 @@ export default function App() {
         }, ROUND_END_DELAY)
       }),
       on('game:roundStarted', r => {
-        setMyHand(r.game?.hands?.[myId] || [])
+        setMyHand(r.game?.hands?.[myIdRef.current] || [])
         clearTimeout(resultTimer.current)
         syncRoom(r); setRoundResult(null)
       }),
-      on('player:left', ({ playerName, room: r }) => {
-        showToast(`${playerName} left`)
-        if (r) setRoom(p => ({ ...p, ...r }))
+      on('player:left', ({ playerName, away, room: r }) => {
+        showToast(away ? `${playerName} lost connection` : `${playerName} left`)
+        if (r) setRoom(p => (p ? { ...p, ...r } : p))
+      }),
+      on('player:rejoined', ({ playerId, playerName, room: r }) => {
+        if (playerId !== myIdRef.current) showToast(`${playerName} is back`)
+        if (r) setRoom(p => (p ? { ...p, ...r } : p))
+      }),
+      on('session:replaced', () => {
+        forgetTabSeat()
+        reset()
+        showToast('Your game is open in another tab')
       }),
     ]
     return () => offs.forEach(f => f?.())
-  }, [on, myId])
+  }, [on])
 
   // ── RESET ────────────────────────────────────────────────────────────────────
   function reset() {
@@ -174,19 +190,59 @@ export default function App() {
     setIsDemo(false); setScoreHistory([])
   }
 
+  // ── RECONNECT ────────────────────────────────────────────────────────────────
+  async function rejoin(seat) {
+    const res = await emit('room:rejoin', seat)
+    if (!res.ok) {
+      if (!res.gone) return showToast(res.error)
+      clearSeat(seat)
+      reset()
+      return showToast(res.error)
+    }
+    saveSeat(seat)
+    clearInviteCode()
+    clearTimeout(resultTimer.current)
+    const { room: r, playerId } = res
+    const summary = r.game?.summary
+    setMyId(playerId)
+    setMyHand(r.game?.hands?.[playerId] || [])
+    syncRoom(r)
+    setRoundResult(summary && !summary.gameWon ? summary : null)
+    setGameResult(summary?.gameWon ? { scores: summary.scores, winTeam: summary.result?.winTeam } : null)
+    setScreen(r.phase === 'lobby' ? 'lobby' : 'game')
+  }
+
+  // Every new connection, first load included, takes this tab's seat back
+  useEffect(() => {
+    const seat = tabSeat()
+    if (!connected || !seat) return
+    // An invite to a different room beats an old seat
+    const invite = readInviteCode()
+    if (!room && invite && invite !== seat.code) return
+    rejoin(seat)
+  }, [connected])
+
+  function leaveOnline() {
+    emit('room:leave', {})
+    clearSeat()
+    reset()
+  }
+
   // ── ONLINE ───────────────────────────────────────────────────────────────────
   async function handleCreate({ name, mode, target }) {
     const res = await emit('room:create', { name, mode, target })
     if (!res.ok) return showToast(res.error)
-    setMyId(res.room.players[0].id); syncRoom(res.room); setScreen('lobby')
+    if (res.token) saveSeat({ code: res.room.code, token: res.token })
+    setMyId(res.playerId || res.room.players[0].id); syncRoom(res.room); setScreen('lobby')
   }
 
   async function handleJoin({ name, code }) {
     const res = await emit('room:join', { name, code })
     if (!res.ok) return showToast(res.error)
-    // The newest player is always last; names can repeat, so don't match on them
     clearInviteCode()
-    setMyId(res.room.players[res.room.players.length - 1].id); syncRoom(res.room); setScreen('lobby')
+    if (res.token) saveSeat({ code: res.room.code, token: res.token })
+    // The newest player is always last; names can repeat, so don't match on them
+    setMyId(res.playerId || res.room.players[res.room.players.length - 1].id); syncRoom(res.room); setScreen('lobby')
   }
 
   async function handleStartGame() {
@@ -299,7 +355,7 @@ export default function App() {
     if (after.game.hands['you'].length === 0) {
       syncRoom(after)
       clearTimeout(botTimer.current)
-      botTimer.current = setTimeout(() => endRound(after, 'you', false), ROUND_END_DELAY)
+      botTimer.current = setTimeout(() => endRound(after, 'you', isCapicu(tile, current.game.chain)), ROUND_END_DELAY)
       return
     }
 
@@ -375,7 +431,7 @@ export default function App() {
       else if (after.game.hands[curId].length === 0) {
         syncRoom(after)
         clearTimeout(botTimer.current)
-        botTimer.current = setTimeout(() => endRound(after, curId, false), ROUND_END_DELAY)
+        botTimer.current = setTimeout(() => endRound(after, curId, isCapicu(move.tile, current.game.chain)), ROUND_END_DELAY)
         return
       } else {
         next = advanceTurn(after)
@@ -465,7 +521,7 @@ export default function App() {
           position: 'fixed', top: '.5rem', right: '.5rem', zIndex: 300,
           background: '#e05252', color: '#fff', borderRadius: 6,
           padding: '3px 10px', fontSize: '.65rem', fontFamily: 'monospace',
-        }}>Connecting...</div>
+        }}>{room ? 'Reconnecting...' : 'Connecting...'}</div>
       )}
 
       {toast && <div className="ntf show">{toast}</div>}
@@ -475,6 +531,8 @@ export default function App() {
           onCreate={() => setScreen('create')}
           onJoin={() => setScreen('join')}
           onDemo={() => setScreen('demoSetup')}
+          savedCode={savedSeat()?.code}
+          onRejoin={() => rejoin(savedSeat())}
         />
       )}
 
@@ -590,7 +648,7 @@ export default function App() {
           onSetTeam={t => emit('lobby:setTeam', { team: t })}
           onStartGame={handleStartGame}
           onChat={m => emit('lobby:chat', { message: m })}
-          onLeave={() => { emit('room:leave', {}); reset() }}
+          onLeave={leaveOnline}
           onToast={showToast}
         />
       )}
@@ -601,7 +659,7 @@ export default function App() {
             room={room} myId={myId} myHand={myHand}
             onPlayTile={handlePlayTile}
             onPass={handlePass}
-            onLeave={() => { if (!isDemo) emit('room:leave', {}); reset() }}
+            onLeave={isDemo ? reset : leaveOnline}
             scoreHistory={scoreHistory}
           />
           {roundResult && (
@@ -622,7 +680,7 @@ export default function App() {
               scores={gameResult.scores} winTeam={gameResult.winTeam}
               mode={room.mode}
               onPlayAgain={isDemo ? () => startDemo(demoForm) : () => emit('game:start', {})}
-              onHome={reset}
+              onHome={isDemo ? reset : leaveOnline}
               players={room.players}
               hands={room.game?.hands}
               scoreHistory={scoreHistory}
