@@ -241,7 +241,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
               <Seat
                 key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
                 isTurn={!dealing && !game.roundOver && p.id===game.currentPlayerId}
-                showTeam={isTeams} tiles={dealing?null:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
+                tiles={dealing?null:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
                 onEmote={p.id===myId?onEmote:null}
               />
             ))}
@@ -286,9 +286,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
           <div className="g-hand-info">
             <div style={{display:'flex',alignItems:'center',gap:'.4rem'}}>
               <span className="hlbl">{myPlayer?.name||'Your Hand'}</span>
-              <span className="tag" style={{fontSize:'.54rem',padding:'1px 5px',color:sideColor(myPlayer?.team||1)}}>
-                {isTeams ? `T${myPlayer?.team||1}` : 'Singles'}
-              </span>
+              {!isTeams && <span className="tag" style={{fontSize:'.54rem',padding:'1px 5px',color:sideColor(myPlayer?.team||1)}}>Singles</span>}
             </div>
             <div className="hhin">{hint}</div>
           </div>
