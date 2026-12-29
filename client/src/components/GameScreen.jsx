@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
+import Board from './Board'
 import Domino from './Domino'
-import { canPlayTile, getChainEnds, tileMatchesEnd, PIP_MAPS } from '../game/engine'
+import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
 
 // ── FELT CANVAS ───────────────────────────────────────────────────────────────
 function FeltCanvas() {
@@ -105,146 +106,6 @@ function FirstTileZone({ active, onDrop, onClick }) {
   )
 }
 
-// ── END DROP ZONE ─────────────────────────────────────────────────────────────
-// Renders as a pip-face half-domino showing the current open end value
-function EndZone({ side, value, active, onDrop, onClick }) {
-  const [over, setOver] = useState(false)
-  const cellSize = 36
-  const pip = 6
-  const pad = 5
-  const inner = cellSize - pad * 2
-  const cell = inner / 3
-  const pos = (value !== null && value !== undefined) ? (PIP_MAPS[value] || []) : []
-
-  return (
-    <div
-      onDragOver={e=>{e.preventDefault();if(active)setOver(true)}}
-      onDragLeave={()=>setOver(false)}
-      onDrop={e=>{
-        e.preventDefault();setOver(false);if(!active)return
-        try{const d=JSON.parse(e.dataTransfer.getData('text/plain'));if(d?.tile)onDrop(d.tile,side)}catch(_){}
-      }}
-      onClick={()=>{if(active)onClick(side)}}
-      style={{
-        width: cellSize, height: cellSize,
-        display: 'grid',
-        gridTemplateColumns: `repeat(3, ${cell}px)`,
-        gridTemplateRows: `repeat(3, ${cell}px)`,
-        padding: pad,
-        background: over ? 'rgba(212,168,67,0.12)' : active ? 'rgba(76,175,125,0.08)' : 'rgba(255,255,255,0.04)',
-        border: `2px dashed ${over ? 'var(--gold)' : active ? 'var(--green)' : 'rgba(255,255,255,0.15)'}`,
-        borderRadius: 6,
-        cursor: active ? 'pointer' : 'default',
-        flexShrink: 0,
-        boxShadow: over ? '0 0 10px rgba(212,168,67,0.35)' : active ? '0 0 6px rgba(76,175,125,0.25)' : 'none',
-        animation: active && !over ? 'dp 1.2s infinite' : 'none',
-        transition: 'all .15s',
-      }}
-    >
-      {Array.from({length: 9}, (_, i) => (
-        <div key={i} style={{display:'flex',alignItems:'center',justifyContent:'center',width:cell,height:cell}}>
-          {pos.includes(i) && (
-            <div style={{
-              width: pip, height: pip,
-              borderRadius: '50%',
-              background: over ? 'var(--gold)' : active ? 'var(--green)' : 'rgba(255,255,255,0.55)',
-              boxShadow: 'inset 0 1px 1px rgba(0,0,0,0.3)',
-            }}/>
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// Tile dimensions — match Domino component output for size='normal' (half=30)
-// Regular tiles: landscape (long axis along chain). Doubles: portrait (perpendicular).
-const TW = 34   // short dimension (half + 4)
-const TH = 63   // long dimension  (half * 2 + 3)
-const GAP = 3
-
-// Build one arm of the chain. cx is always the LEFT EDGE cursor.
-// dir=+1 → going right; dir=-1 → going left (tiles still placed at cx, cx decreases).
-// After MAX_PER_ROW tiles, the arm snakes: y drops, direction flips, cx stays (corner column).
-function buildArm(entries, startX, dir, maxPerRow) {
-  const ROW_GAP = 12
-  const items = []
-  let cx = startX, cy = 0, d = dir, count = 0
-  entries.forEach((entry, i) => {
-    const isDbl = entry.tile[0] === entry.tile[1]
-    const w = isDbl ? TW : TH
-    const h = isDbl ? TH : TW
-    const yOff = isDbl ? -((TH - TW) / 2) : 0
-    items.push({ entry, x: cx, y: cy + yOff, w, h, isDbl })
-    count++
-    if (count >= maxPerRow && i < entries.length - 1) {
-      cy += TW + ROW_GAP; d *= -1; count = 0
-      // don't advance cx — corner tile shared between rows
-    } else {
-      cx += d * (w + GAP)
-    }
-  })
-  return items
-}
-
-function buildChainLayout(chain) {
-  if (!chain.length) return []
-
-  const MAX_PER_ROW = 8
-
-  // Opening tile has no `side` property (it was the first played)
-  const pivotIdx = chain.findIndex(e => !e.side)
-  const pivot = pivotIdx >= 0 ? pivotIdx : 0
-
-  // Right arm: pivot → end, starts at x=0 going right
-  const rightArm = chain.slice(pivot)
-  const rightItems = buildArm(rightArm, 0, 1, MAX_PER_ROW)
-
-  // Left arm: tiles before pivot, nearest-to-pivot first, going left from pivot
-  const leftArm = chain.slice(0, pivot).reverse()
-  if (!leftArm.length) {
-    const minX = Math.min(...rightItems.map(it => it.x))
-    const minY = Math.min(...rightItems.map(it => it.y))
-    rightItems.forEach(it => { it.x -= minX; it.y -= minY })
-    return rightItems
-  }
-
-  // Build left arm internally starting at x=0 going left, then shift so
-  // tile-0's right edge sits at -GAP (just left of pivot's left edge at x=0)
-  const leftItemsRaw = buildArm(leftArm, 0, -1, MAX_PER_ROW)
-  const leftShift = -(leftItemsRaw[0].w + GAP)
-  const leftItems = leftItemsRaw.map(it => ({ ...it, x: it.x + leftShift }))
-
-  const all = [...rightItems, ...leftItems]
-  const minX = Math.min(...all.map(it => it.x))
-  const minY = Math.min(...all.map(it => it.y))
-  all.forEach(it => { it.x -= minX; it.y -= minY })
-  return all
-}
-
-function CubanChain({ chain }) {
-  if (!chain.length) return null
-
-  const items = buildChainLayout(chain)
-  const totalW = Math.max(...items.map(it => it.x + it.w))
-  const totalH = Math.max(...items.map(it => it.y + it.h))
-
-  return (
-    <div style={{position:'relative', width:totalW, height:totalH, flexShrink:0}}>
-      {items.map(({entry, x, y, isDbl}, i) => (
-        <div key={i} style={{position:'absolute', left:x, top:y}}>
-          <Domino
-            tile={entry.tile}
-            flipped={entry.flipped || false}
-            horizontal={!isDbl}  // regular tiles lie flat along chain; doubles stand perpendicular
-            onBoard
-          />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
 export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
@@ -267,7 +128,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   const handCounts = game.handCounts || {}
   const myHandSafe = Array.isArray(myHand) ? myHand : []
   const myPlayer = players.find(p=>p.id===myId)
-  const isMyTurn = game.currentPlayerId === myId
+  const isMyTurn = !game.roundOver && game.currentPlayerId === myId
   const {L, R} = getChainEnds(chain)
   const hasPlayable = myHandSafe.some(t=>canPlayTile(t,chain))
   const isFirst = chain.length === 0
@@ -276,8 +137,19 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
   const getP = off => players.length>0 ? players[(myIdx+off)%players.length]||null : null
   const leftP=getP(1), topP=getP(2), rightP=getP(3)
 
-  const canL = !isFirst && isMyTurn && myHandSafe.some(t=>canPlayTile(t,chain)&&tileMatchesEnd(t,L))
-  const canR = !isFirst && isMyTurn && myHandSafe.some(t=>canPlayTile(t,chain)&&tileMatchesEnd(t,R))
+  // Light up the ends the held tile fits, or any playable end if none is held
+  const heldTile = ghostTile || (selectedIdx!==null ? myHandSafe[selectedIdx] : null)
+  const candidates = heldTile ? [heldTile] : myHandSafe
+  const canL = !isFirst && isMyTurn && candidates.some(t=>tileMatchesEnd(t,L))
+  const canR = !isFirst && isMyTurn && candidates.some(t=>tileMatchesEnd(t,R))
+
+  // Last move, shown to everyone: who played (or passed) and what
+  const lastMove = game.lastMove || null
+  const lastPlayer = lastMove && players.find(p=>p.id===lastMove.playerId)
+  const lastSeat = lastMove && (
+    lastMove.playerId===myId ? 'bottom'
+    : lastMove.playerId===leftP?.id ? 'left'
+    : lastMove.playerId===topP?.id ? 'top' : 'right')
   const showEndBtns = isMyTurn && selectedIdx!==null && !isFirst
   const curName = players.find(p=>p.id===game.currentPlayerId)?.name||'—'
   const lastRound = scoreHistory?.length ? scoreHistory[scoreHistory.length-1] : null
@@ -324,7 +196,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
       : hasPlayable
         ? selectedIdx!==null ? 'Choose ← Left or Right →' : 'Drag to ← or → · or tap a tile'
         : ''
-    : `Waiting for ${curName}...`
+    : game.roundOver ? 'Round over' : `Waiting for ${curName}...`
 
   return (
     <div className="game-wrap">
@@ -387,9 +259,11 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
         </div>
       )}
 
-      {/* ── OPPONENT ACROSS (top strip) — only the player directly across ── */}
+      {/* ── OPPONENT ACROSS (top strip) — all opponents on narrow screens ── */}
       <div className="g-opps">
+        <div className="g-opp-narrow"><OppCard player={leftP} isActive={leftP?.id===game.currentPlayerId} handCount={handCounts[leftP?.id]??0}/></div>
         <OppCard player={topP} isActive={topP?.id===game.currentPlayerId} handCount={handCounts[topP?.id]??0} vertical={false}/>
+        <div className="g-opp-narrow"><OppCard player={rightP} isActive={rightP?.id===game.currentPlayerId} handCount={handCounts[rightP?.id]??0}/></div>
       </div>
 
       {/* ── MIDDLE ROW ── */}
@@ -402,9 +276,14 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
 
         {/* Table */}
         <div className="g-table">
-          <FeltCanvas/>
-          <div style={{position:'absolute',inset:0,overflow:'auto',display:'flex',alignItems:'center',justifyContent:'center',padding:'1rem'}}>
-            {isFirst ? (
+          <Board
+            chain={chain}
+            lastTile={lastMove?.tile} lastSeat={lastSeat}
+            ends={{L,R}} canL={canL} canR={canR}
+            onDrop={handleDrop} onEndClick={handleEndChoice}
+            background={<FeltCanvas/>}
+          >
+            {isFirst && (
               <FirstTileZone
                 active={isMyTurn}
                 onDrop={tile=>handleDrop(tile,'left')}
@@ -414,14 +293,8 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
                   }
                 }}
               />
-            ) : (
-              <div style={{display:'flex',alignItems:'center',gap:4}}>
-                <EndZone side="left" value={L} active={canL} onDrop={handleDrop} onClick={handleEndChoice}/>
-                <CubanChain chain={chain}/>
-                <EndZone side="right" value={R} active={canR} onDrop={handleDrop} onClick={handleEndChoice}/>
-              </div>
             )}
-          </div>
+          </Board>
         </div>
 
         {/* Right player */}
@@ -441,8 +314,8 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
             )}
             {showEndBtns && (
               <>
-                <button className="btn-end" onClick={()=>handleEndChoice('left')}>← Left</button>
-                <button className="btn-end" onClick={()=>handleEndChoice('right')}>Right →</button>
+                <button className="btn-end" onClick={()=>handleEndChoice('left')}>← Left ({L})</button>
+                <button className="btn-end" onClick={()=>handleEndChoice('right')}>Right ({R}) →</button>
               </>
             )}
           </div>
@@ -459,6 +332,12 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
             </div>
             <div className="hhin">{hint}</div>
           </div>
+          {lastPlayer && (
+            <div className="g-last" aria-live="polite">
+              <span><strong className={lastPlayer.team===1?'tc1':'tc2'}>{lastMove.playerId===myId?'You':lastPlayer.name}</strong> {lastMove.type==='pass'?'passed':'played'}</span>
+              {lastMove.tile && <Domino tile={lastMove.tile} size="mini" horizontal onBoard/>}
+            </div>
+          )}
         </div>
 
         {/* Dark tile shelf */}

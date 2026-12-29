@@ -125,6 +125,7 @@ function playTile({ code, socketId, tile, side }) {
   if (!room || !room.game) return { error: 'No active game' };
   const game = room.game;
 
+  if (game.roundOver) return { error: 'Round is over' };
   if (game.currentPlayerId !== socketId) return { error: 'Not your turn' };
 
   const hand = game.hands[socketId];
@@ -151,9 +152,11 @@ function playTile({ code, socketId, tile, side }) {
 
   hand.splice(tileIdx, 1);
   game.consecutivePasses = 0;
+  game.lastMove = { type: 'play', playerId: socketId, tile, side };
 
   // Check win
   if (hand.length === 0) {
+    game.roundOver = true;
     const result = calcRoundScore(socketId, room.players, game.hands, cap);
     return { room, roundOver: true, result, capicu: cap };
   }
@@ -168,6 +171,7 @@ function passTurn({ code, socketId }) {
   if (!room || !room.game) return { error: 'No active game' };
   const game = room.game;
 
+  if (game.roundOver) return { error: 'Round is over' };
   if (game.currentPlayerId !== socketId) return { error: 'Not your turn' };
 
   const hand = game.hands[socketId] || [];
@@ -175,8 +179,10 @@ function passTurn({ code, socketId }) {
   if (hasPlay) return { error: 'You have playable tiles — cannot pass' };
 
   game.consecutivePasses++;
+  game.lastMove = { type: 'pass', playerId: socketId };
 
   if (game.consecutivePasses >= room.players.length) {
+    game.roundOver = true;
     const result = calcRoundScore(null, room.players, game.hands, false);
     return { room, roundOver: true, result, blocked: true };
   }

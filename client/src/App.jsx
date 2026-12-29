@@ -4,7 +4,7 @@ import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
 import { RoundModal, WinModal } from './components/Modals'
-import { canPlayTile, getChainEnds } from './game/engine'
+import { canPlayTile, getChainEnds, tileMatchesEnd } from './game/engine'
 
 // ── DOMINO HELPERS ────────────────────────────────────────────────────────────
 const FULL_SET = []
@@ -43,15 +43,16 @@ function findFirst(hands, players) {
   return bp
 }
 
+// Mirrors buildChainEntry in server/src/engine.js
 function buildEntry(tile, side, chain) {
   if (!chain.length) return { tile, eL: tile[0], eR: tile[1], flipped: false }
   const { L, R } = getChainEnds(chain)
   if (side === 'left') {
-    const fl = tile[1] === L
-    return { tile, eL: fl ? tile[0] : tile[1], eR: fl ? tile[1] : tile[0], flipped: fl, side: 'left' }
+    const flipped = tile[0] === L
+    return { tile, eL: flipped ? tile[1] : tile[0], eR: L, flipped, side: 'left' }
   }
-  const fl = tile[0] === R
-  return { tile, eL: fl ? tile[1] : tile[0], eR: fl ? tile[0] : tile[1], flipped: fl, side: 'right' }
+  const flipped = tile[1] === R
+  return { tile, eL: R, eR: flipped ? tile[0] : tile[1], flipped, side: 'right' }
 }
 
 function pipSum(hand) {
@@ -83,6 +84,12 @@ function cloneGame(game) {
     scores: { ...game.scores },
   }
 }
+
+// ── PACING ────────────────────────────────────────────────────────────────────
+// Long enough to see each piece land before the next one is played
+const botDelay = () => 1300 + Math.random() * 500
+// Leave the final piece on the table before the results cover it
+const ROUND_END_DELAY = 1800
 
 // ── PLAYERS ───────────────────────────────────────────────────────────────────
 const DEMO_PLAYERS = [
@@ -123,6 +130,7 @@ export default function App() {
   // refs so bot callbacks always see latest state without stale closures
   const roomRef = useRef(null)
   const botTimer = useRef(null)
+  const resultTimer = useRef(null)
   const demoActive = useRef(false)
 
   function syncRoom(r) {
@@ -137,6 +145,7 @@ export default function App() {
       on('chat:message', msg => setRoom(r => r ? { ...r, chat: [...(r.chat || []), msg] } : r)),
       on('game:started', r => {
         setMyHand(r.game?.hands?.[myId] || [])
+        clearTimeout(resultTimer.current)
         syncRoom(r); setScreen('game')
         setRoundResult(null); setGameResult(null)
       }),
@@ -145,15 +154,22 @@ export default function App() {
         syncRoom(r)
       }),
       on('game:roundOver', ({ scores, result, capicu, blocked }) => {
-        setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
-        setRoundResult({ scores, result, capicu, blocked })
+        clearTimeout(resultTimer.current)
+        resultTimer.current = setTimeout(() => {
+          setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
+          setRoundResult({ scores, result, capicu, blocked })
+        }, ROUND_END_DELAY)
       }),
       on('game:over', ({ scores, result }) => {
-        setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
-        setGameResult({ scores, winTeam: result?.winTeam }); setRoundResult(null)
+        clearTimeout(resultTimer.current)
+        resultTimer.current = setTimeout(() => {
+          setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
+          setGameResult({ scores, winTeam: result?.winTeam }); setRoundResult(null)
+        }, ROUND_END_DELAY)
       }),
       on('game:roundStarted', r => {
         setMyHand(r.game?.hands?.[myId] || [])
+        clearTimeout(resultTimer.current)
         syncRoom(r); setRoundResult(null)
       }),
       on('player:left', ({ playerName, room: r }) => {
@@ -167,6 +183,7 @@ export default function App() {
   // ── RESET ────────────────────────────────────────────────────────────────────
   function reset() {
     clearTimeout(botTimer.current)
+    clearTimeout(resultTimer.current)
     demoActive.current = false
     roomRef.current = null
     setScreen('home'); setRoom(null); setMyId(null)
@@ -242,6 +259,10 @@ export default function App() {
     if (idx === -1) return null
 
     if (!canPlayTile(tile, game.chain)) return null
+    if (game.chain.length) {
+      const { L, R } = getChainEnds(game.chain)
+      if (!tileMatchesEnd(tile, side === 'left' ? L : R)) return null
+    }
 
     const entry = buildEntry(tile, side, game.chain)
     if (side === 'left') game.chain.unshift(entry)
@@ -249,6 +270,8 @@ export default function App() {
     hand.splice(idx, 1)
     game.consecutivePasses = 0
     game.handCounts[pid] = hand.length
+    game.lastMove = { type: 'play', playerId: pid, tile, side }
+    game.roundOver = hand.length === 0
 
     return { ...currentRoom, game }
   }
@@ -256,6 +279,8 @@ export default function App() {
   function applyPass(currentRoom, pid) {
     const game = cloneGame(currentRoom.game)
     game.consecutivePasses = (game.consecutivePasses || 0) + 1
+    game.lastMove = { type: 'pass', playerId: pid }
+    game.roundOver = game.consecutivePasses >= currentRoom.players.length
     return { ...currentRoom, game }
   }
 
@@ -275,7 +300,7 @@ export default function App() {
     }
 
     const current = roomRef.current
-    if (!current) return
+    if (!current || current.game.roundOver) return
 
     const after = applyMove(current, 'you', tile, side)
     if (!after) { showToast("Can't play that tile"); return }
@@ -284,7 +309,8 @@ export default function App() {
 
     if (after.game.hands['you'].length === 0) {
       syncRoom(after)
-      setTimeout(() => endRound(after, 'you', false), 100)
+      clearTimeout(botTimer.current)
+      botTimer.current = setTimeout(() => endRound(after, 'you', false), ROUND_END_DELAY)
       return
     }
 
@@ -293,7 +319,7 @@ export default function App() {
 
     if (next.game.currentPlayerId !== 'you') {
       clearTimeout(botTimer.current)
-      botTimer.current = setTimeout(() => runBots(), 850)
+      botTimer.current = setTimeout(() => runBots(), botDelay())
     }
   }
 
@@ -304,13 +330,14 @@ export default function App() {
     }
 
     const current = roomRef.current
-    if (!current) return
+    if (!current || current.game.roundOver) return
 
     const after = applyPass(current, 'you')
 
     if (after.game.consecutivePasses >= after.players.length) {
       syncRoom(after)
-      setTimeout(() => endRound(after, null, false), 100)
+      clearTimeout(botTimer.current)
+      botTimer.current = setTimeout(() => endRound(after, null, false), ROUND_END_DELAY)
       return
     }
 
@@ -319,7 +346,7 @@ export default function App() {
 
     if (next.game.currentPlayerId !== 'you') {
       clearTimeout(botTimer.current)
-      botTimer.current = setTimeout(() => runBots(), 850)
+      botTimer.current = setTimeout(() => runBots(), botDelay())
     }
   }
 
@@ -341,7 +368,8 @@ export default function App() {
       const after = applyPass(current, curId)
       if (after.game.consecutivePasses >= after.players.length) {
         syncRoom(after)
-        setTimeout(() => endRound(after, null, false), 100)
+        clearTimeout(botTimer.current)
+        botTimer.current = setTimeout(() => endRound(after, null, false), ROUND_END_DELAY)
         return
       }
       next = advanceTurn(after)
@@ -350,7 +378,8 @@ export default function App() {
       if (!after) { next = advanceTurn(current) }
       else if (after.game.hands[curId].length === 0) {
         syncRoom(after)
-        setTimeout(() => endRound(after, curId, false), 100)
+        clearTimeout(botTimer.current)
+        botTimer.current = setTimeout(() => endRound(after, curId, false), ROUND_END_DELAY)
         return
       } else {
         next = advanceTurn(after)
@@ -362,7 +391,7 @@ export default function App() {
     if (next.game.currentPlayerId === 'you') return
 
     clearTimeout(botTimer.current)
-    botTimer.current = setTimeout(() => runBots(), 650 + Math.random() * 500)
+    botTimer.current = setTimeout(() => runBots(), botDelay())
   }
 
   // ── DEMO: SCORING ────────────────────────────────────────────────────────────
@@ -388,7 +417,7 @@ export default function App() {
     if (winTeam === 1) scores.t1 += points
     else if (winTeam === 2) scores.t2 += points
 
-    setRoom(r => r ? { ...r, game: { ...r.game, scores } } : r)
+    syncRoom({ ...currentRoom, game: { ...game, scores } })
 
     // Record this round in history
     const roundNum = currentRoom.game.roundNum || 1

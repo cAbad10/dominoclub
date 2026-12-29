@@ -134,6 +134,8 @@ io.on('connection', (socket) => {
     if (!code) return callback?.({ ok: false, error: 'Not in a room' });
     const result = playTile({ code, socketId: socket.id, tile, side });
     if (result.error) return callback?.({ ok: false, error: result.error });
+    // Always send the move itself, so everyone sees the piece that ends a round
+    broadcastState(result.room);
     if (result.roundOver) {
       const scoreResult = applyRoundScore(code, result.result);
       const room = getRoom(code);
@@ -144,12 +146,6 @@ io.on('connection', (socket) => {
         capicu: result.capicu || false,
         blocked: false,
       });
-    } else {
-      const room = getRoom(code);
-      room.players.forEach(player => {
-        const ps = io.sockets.sockets.get(player.id);
-        if (ps) ps.emit('game:stateUpdate', sanitizeForPlayer(room, player.id));
-      });
     }
     callback?.({ ok: true });
   });
@@ -159,6 +155,8 @@ io.on('connection', (socket) => {
     if (!code) return callback?.({ ok: false, error: 'Not in a room' });
     const result = passTurn({ code, socketId: socket.id });
     if (result.error) return callback?.({ ok: false, error: result.error });
+    // Always send the move itself, so everyone sees the piece that ends a round
+    broadcastState(result.room);
     if (result.roundOver) {
       const scoreResult = applyRoundScore(code, result.result);
       const room = getRoom(code);
@@ -167,12 +165,6 @@ io.on('connection', (socket) => {
         scores: room.game.scores,
         result: result.result,
         blocked: true,
-      });
-    } else {
-      const room = getRoom(code);
-      room.players.forEach(player => {
-        const ps = io.sockets.sockets.get(player.id);
-        if (ps) ps.emit('game:stateUpdate', sanitizeForPlayer(room, player.id));
       });
     }
     callback?.({ ok: true });
@@ -202,6 +194,13 @@ io.on('connection', (socket) => {
     handleLeave(socket);
   });
 });
+
+function broadcastState(room) {
+  room.players.forEach(player => {
+    const ps = io.sockets.sockets.get(player.id);
+    if (ps) ps.emit('game:stateUpdate', sanitizeForPlayer(room, player.id));
+  });
+}
 
 function handleLeave(socket) {
   const result = playerDisconnect(socket.id);
