@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const cors = require('cors');
 const { pickAutoMove } = require('./engine');
 const accounts = require('./accounts');
+const video = require('./video');
 const {
   createRoom, joinRoom, rejoinRoom, setReady, setTeam, setMode, addChat,
   startGame, playTile, passTurn, applyRoundScore, startNextRound,
@@ -77,9 +78,14 @@ io.on('connection', (socket) => {
   socket.on('account:signIn', async ({ accessToken } = {}, callback) => {
     if (!accounts.enabled) return callback?.({ ok: false, error: 'Accounts are not set up yet' });
     try {
-      const profile = await accounts.signIn(accessToken);
+      const signingIn = accounts.signIn(accessToken);
+      socket.data.signingIn = signingIn.catch(() => {}); // video waits for this after a reconnect
+      const profile = await signingIn;
       if (!profile) return callback?.({ ok: false, error: 'Please sign in again' });
+      // Someone else's permission doesn't carry over
+      if (socket.data.accountId !== profile.id) video.leave(io, getRoom(socket.data.roomCode), seatedPlayer(socket));
       socket.data.accountId = profile.id;
+      socket.data.videoAgreed = profile.videoAgreed;
       const player = seatedPlayer(socket);
       if (player) player.accountId = profile.id;
       callback?.({ ok: true, profile });
@@ -91,9 +97,13 @@ io.on('connection', (socket) => {
 
   socket.on('account:signOut', () => {
     socket.data.accountId = null;
+    socket.data.videoAgreed = false;
     const player = seatedPlayer(socket);
     if (player) player.accountId = null;
+    video.leave(io, getRoom(socket.data.roomCode), player);
   });
+
+  video.attach(io, socket, { seatedPlayer, roomOf: s => getRoom(s.data.roomCode) });
 
   socket.on('account:rename', async ({ name } = {}, callback) => {
     if (!socket.data.accountId) return callback?.({ ok: false, error: 'Please sign in first' });
@@ -267,6 +277,9 @@ function seatSocket(socket, room, player) {
   socket.data.roomCode = room.code;
   socket.data.playerId = player.id;
   if (socket.data.accountId) player.accountId = socket.data.accountId;
+  // A new connection starts with video off
+  player.video = null;
+  if (video.enabled) io.to(room.code).emit('video:state', video.stateOf(room));
 }
 
 // Forget the seat but not who is signed in
@@ -342,6 +355,7 @@ function dropSeat(socket, left) {
   const result = markAway({ code, playerId, left });
   if (!result) return;
   const { room, player } = result;
+  video.leave(io, room, player);
   // Leaving on purpose takes effect at once; a dropped connection gets a grace period
   if (left && room.phase === 'lobby') removePlayer(room, playerId);
   else if (left && room.hostId === playerId) passHost(room);

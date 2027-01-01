@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useSocket } from './hooks/useSocket'
 import { useAccount } from './hooks/useAccount'
+import { useVideo } from './hooks/useVideo'
 import HomeScreen from './components/HomeScreen'
 import LobbyScreen from './components/LobbyScreen'
 import GameScreen from './components/GameScreen'
@@ -118,6 +119,10 @@ export default function App() {
   const [scoreHistory, setScoreHistory] = useState([])
   const [speech, setSpeech] = useState({}) // playerId -> { text, ts, ms }, while showing
   const [shuffling, setShuffling] = useState(0) // changes for each shuffle, 0 when there is none
+  const video = useVideo({
+    connected, emit, on, myId: isDemo ? null : myId,
+    signedIn: !!account.profile, onAgreed: account.updateProfile, onError: msg => showToast(msg, 4500),
+  })
   const [emotes, setEmotes] = useState({}) // playerId -> { id, key }, while showing
 
   // refs so bot callbacks always see latest state without stale closures
@@ -290,6 +295,7 @@ export default function App() {
     setRoundResult(summary && !summary.gameWon ? summary : null)
     setGameResult(summary?.gameWon ? { scores: summary.scores, winTeam: summary.result?.winTeam } : null)
     setScreen(r.phase === 'lobby' ? 'lobby' : 'game')
+    video.resume()
   }
 
   // Every new connection, first load included, takes this tab's seat back
@@ -756,6 +762,7 @@ export default function App() {
             scoreHistory={scoreHistory} shuffling={shuffling}
             emotes={emotes} onEmote={handleEmote}
             speech={speech} onChat={isDemo ? null : handleChat}
+            video={isDemo ? null : video} account={account}
           />
           {roundResult && (
             <RoundModal

@@ -15,6 +15,8 @@ const enabled = Boolean(SUPABASE_URL && SUPABASE_KEY && DATABASE_URL);
 
 const COINS_FOR_WIN = 50;
 const COINS_FOR_PLAYING = 10;
+// Raise this when the video rules change, and everyone is asked to accept them again
+const VIDEO_RULES = 1;
 const DAILY_COIN_LIMIT = 500; // per rolling 24 hours, so coins can't be farmed
 
 let pool = null;
@@ -49,6 +51,7 @@ const cleanName = name => String(name || '').replace(/\s+/g, ' ').trim().slice(0
 const toProfile = row => ({
   id: row.id, name: row.name, coins: row.coins,
   gamesPlayed: row.games_played, gamesWon: row.games_won,
+  videoAgreed: row.video_rules >= VIDEO_RULES,
 });
 
 // Ask the sign-in provider who this access token belongs to
@@ -91,6 +94,15 @@ async function rename(playerId, newName) {
   return rows[0] ? toProfile(rows[0]) : null;
 }
 
+// Remember that this person said they are 18 or older and accepted the video rules
+async function agreeToVideo(playerId) {
+  await prepare();
+  const { rows } = await pool.query(
+    'update players set video_rules = $2, video_agreed_at = now() where id = $1 returning *', [playerId, VIDEO_RULES],
+  );
+  return rows[0] ? toProfile(rows[0]) : null;
+}
+
 // Save one player's finished game. → { profile, earned }, or null if already saved
 async function recordGame({ gameId, playerId, won, mode }) {
   await prepare();
@@ -123,4 +135,4 @@ async function recordGame({ gameId, playerId, won, mode }) {
   }
 }
 
-module.exports = { enabled, signIn, rename, recordGame };
+module.exports = { enabled, signIn, rename, recordGame, agreeToVideo };

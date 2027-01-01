@@ -95,6 +95,9 @@ export function useAccount({ connected, emit, on, onError }) {
     return res.ok
   }, [emit])
 
+  // Our server sent a newer copy
+  const updateProfile = setProfile
+
   const clearEarned = useCallback(() => setEarned(null), [])
 
   // Accounts are on, and this person hasn't signed in or chosen to be a guest
@@ -102,6 +105,6 @@ export function useAccount({ connected, emit, on, onError }) {
 
   return {
     needsChoice, continueAsGuest: () => setGuest(true),
-    enabled: accountsEnabled, loading, profile, earned, clearEarned, signIn, signOut, rename,
+    enabled: accountsEnabled, loading, profile, earned, clearEarned, signIn, signOut, rename, updateProfile,
   }
 }

@@ -192,3 +192,18 @@ The codebase is built to support:
 
 **Tiles not showing**
 → Hard refresh the browser (Ctrl+Shift+R / Cmd+Shift+R)
+
+---
+
+## Player video (optional)
+
+Players can show their camera in place of their avatar. It stays completely hidden until all of this is set on the **server** (Railway):
+
+1. Accounts: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `DATABASE_URL`, plus the two `VITE_SUPABASE_...` values on Vercel.
+2. A video relay: create a TURN key in Cloudflare (Realtime → TURN) and add `TURN_KEY_ID` and `TURN_API_TOKEN`. The token is secret.
+
+To turn video off again, remove either relay setting.
+
+- Players must be signed in, confirm they are 18 or older, and accept the rules once. Raise `VIDEO_RULES` in `server/src/accounts.js` if the rules change, and everyone is asked again.
+- There is no sound. The camera is always off at first, and nothing is recorded.
+- All video goes through the relay, so players never learn each other's internet address.

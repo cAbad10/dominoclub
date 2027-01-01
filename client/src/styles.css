@@ -368,6 +368,10 @@ html, body, #root {
   .mini-tile { width: 7px; height: 12px; }
   .seat.left .seat-name, .seat.right .seat-name { font-size: .56rem; }
 }
+/* Someone's camera is on: faces grow so it can be seen, and the board gives up a little room */
+@media (min-height: 501px) { .has-video .board-wrap { --face: 72px; } }
+@media (max-width: 520px) and (min-height: 700px) { .has-video .board-wrap { --face: 52px; } }
+@media (max-width: 520px) and (max-height: 699px) { .has-video .board-wrap { --face: 44px; } }
 /* Phone on its side: no room above and below, so those two sit off the corners */
 @media (max-height: 500px) {
   .board-wrap { --face: 34px; inset: 6px 140px; }
@@ -427,6 +431,34 @@ html, body, #root {
   .chat-open .board-wrap { left: 80px; right: 400px; }
   .chat-open .sound-btn { display: none; } /* the chat covers its corner */
 }
+
+/* ── VIDEO ── */
+.video-btn { position: absolute; left: 8px; top: 8px; z-index: 5; color: var(--tx2); }
+.video-btn.on { color: var(--green); border-color: var(--green); }
+.video-btn:disabled { opacity: .5; }
+button.seat-face { cursor: pointer; }
+.live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity .25s; }
+.live.on { opacity: 1; }
+.live.mirror { transform: scaleX(-1); }
+.seat-cam { position: absolute; left: -5px; top: -5px; font-size: .8rem; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.video-card {
+  position: absolute; z-index: 22; left: 50%; top: 50%; translate: -50% -50%;
+  display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: .8rem;
+  background: var(--surf); border: 1px solid var(--br2); border-radius: 18px; box-shadow: 0 8px 30px rgba(0,0,0,.6);
+}
+.video-card > div:last-child { display: flex; gap: .5rem; }
+.video-card .btn { margin: 0; width: auto; }
+.video-big {
+  position: relative; width: min(240px, 60vw, 40vh); aspect-ratio: 1; border-radius: 14px; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; background: var(--surf2); color: var(--tx2); font-size: .8rem;
+}
+.modal.video-notice { text-align: left; }
+.video-notice .mt { text-align: center; }
+.video-notice p, .video-notice ul { font-size: .84rem; line-height: 1.5; color: var(--tx2); margin: .6rem 0 .9rem; }
+.video-notice ul { padding-left: 1.1rem; }
+.video-notice li { margin-bottom: .35rem; }
+.video-notice label { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; font-size: .9rem; cursor: pointer; }
+.video-notice input { width: 20px; height: 20px; accent-color: var(--green); flex-shrink: 0; }
 
 /* Rolls out to the right of its button, over anything in the way */
 .emote-tray {

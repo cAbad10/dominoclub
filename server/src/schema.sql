@@ -13,6 +13,10 @@ create table if not exists players (
   unique (auth_provider, auth_subject)
 );
 
+-- Which version of the video rules they accepted as an adult, and when. 0 = never
+alter table players add column if not exists video_rules integer not null default 0;
+alter table players add column if not exists video_agreed_at timestamptz;
+
 -- One row per player per finished game: a history, and the guard against paying twice
 create table if not exists game_results (
   game_id    uuid not null,

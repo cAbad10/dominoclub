@@ -6,6 +6,7 @@ import Shuffle from './Shuffle'
 import SoundButton from './SoundButton'
 import Reactions from './Reactions'
 import ChatPanel from './ChatPanel'
+import { VideoButton, VideoCard } from './VideoControls'
 import { assignAvatars } from '../game/avatars'
 import { canPlayTile, getChainEnds, tileMatchesEnd } from '../game/engine'
 import { getSides, sideColor } from '../game/scoring'
@@ -72,12 +73,13 @@ function FirstTileZone({ active, onDrop, onClick }) {
 }
 
 // ── GAME SCREEN ───────────────────────────────────────────────────────────────
-export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, shuffling, emotes, onEmote, speech, onChat }) {
+export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onLeave, scoreHistory, shuffling, emotes, onEmote, speech, onChat, video, account }) {
   const [selectedIdx, setSelectedIdx] = useState(null)
   const [ghostTile, setGhostTile] = useState(null)
   const [ghostPos, setGhostPos] = useState({x:0,y:0})
   const [showHistory, setShowHistory] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
+  const [bigVideo, setBigVideo] = useState(null) // the player whose video is enlarged
 
   if (!room?.game || !room?.players || !myId) {
     return (
@@ -171,7 +173,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
     : game.roundOver ? 'Round over' : `Waiting for ${curName}...`
 
   return (
-    <div className={`game-wrap ${chatOpen?'chat-open':''}`}>
+    <div className={`game-wrap ${chatOpen?'chat-open':''} ${video?.enabled&&video.anyone?'has-video':''}`}>
 
       {/* ── HEADER ── */}
       <div className="g-hdr">
@@ -243,6 +245,7 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
                 key={p.id} seat={seatOf(p.id)} player={p} face={faces[p.id]}
                 isTurn={!dealing && !game.roundOver && p.id===game.currentPlayerId}
                 tiles={dealing?null:handCounts[p.id]??0} emote={emotes?.[p.id]} speech={speech?.[p.id]}
+                video={video?.enabled?video.at(p.id):null} onVideo={()=>setBigVideo(id=>id===p.id?null:p.id)}
               />
             ))}
           >
@@ -258,6 +261,8 @@ export default function GameScreen({ room, myId, myHand, onPlayTile, onPass, onL
               />
             )}
           </Board>
+          {video && <VideoButton video={video} account={account}/>}
+          {video && bigVideo && players.some(p=>p.id===bigVideo) && <VideoCard player={players.find(p=>p.id===bigVideo)} video={video} onClose={()=>setBigVideo(null)}/>}
           <SoundButton/>
           <Reactions onEmote={onEmote}/>
           <ChatPanel chat={room.chat} log={game.log} players={players} myId={myId} onSend={onChat} open={chatOpen} setOpen={setChatOpen}/>
